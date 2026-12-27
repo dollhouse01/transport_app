@@ -16,7 +16,7 @@ Without any settings the app starts as a **demo**: made-up trips and drivers, no
 
 To use the real backend, copy `.env.example` to `.env`, set `EXPO_PUBLIC_API_URL` and restart.
 
-Every pull request also builds an installable Android file: open the *Mobile app* run under Actions and download `interride-android`. Set the repository variable `INTERRIDE_API_URL` to make those builds use a server; it must be https.
+Every push also builds an installable Android file: open the *Mobile app* run under Actions and download `interride-android`. Set the repository variable `INTERRIDE_API_URL` to make those builds use a server; it must be https.
 
 ## Checks
 
