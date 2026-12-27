@@ -19,7 +19,8 @@ export default function BookingScreen() {
   const q = useBooking(id);
   const [cancelling, setCancelling] = useState(false);
   const [receipt, setReceipt] = useState(false);
-  const confirm = useAction(() => api.confirmArrival(id));
+  const [arrived, setArrived] = useState(false);
+  const confirm = useAction(() => api.confirmArrival(id), () => setArrived(false));
   const cancel = useAction((reason: string) => api.cancelBooking(id, reason), () => setCancelling(false));
   const terms = useQuery({ queryKey: ['cancellation', id], queryFn: () => api.cancellation(id), enabled: cancelling });
 
@@ -29,6 +30,8 @@ export default function BookingScreen() {
   const t = b.trip;
   if (b.myRole === 'driver') return <Redirect href={{ pathname: '/drive/[id]', params: { id: t.id } }} />;
   const to = (pathname: '/chat/[id]' | '/review/[id]' | '/problem/[id]' | '/checkout/[id]') => router.push({ pathname, params: { id } });
+  // The passenger may also confirm first, when the driver forgets to complete the trip.
+  const arrivalAsked = b.can.confirmArrival && b.driverCompletedAt !== null;
   const travelling = b.status === 'checked_in' || b.status === 'in_progress';
 
   return (
@@ -56,7 +59,7 @@ export default function BookingScreen() {
       ) : null}
       {b.status === 'checked_in' ? <Notice title="You're on board">The driver will start the journey soon.</Notice> : null}
       {b.status === 'in_progress' && !b.driverCompletedAt ? <LastPosition trip={t} /> : null}
-      {b.can.confirmArrival ? (
+      {arrivalAsked ? (
         <Card>
           <Txt kind="heading">Did you arrive safely?</Txt>
           <Txt kind="small">{t.driver.displayName} marked the journey complete at {timeLabel(b.driverCompletedAt!)}.</Txt>
@@ -80,7 +83,8 @@ export default function BookingScreen() {
 
       {b.can.message ? <Button title={`Message ${t.driver.displayName}`} kind="plain" icon="chatbubble-outline" onPress={() => to('/chat/[id]')} /> : null}
       {b.confirmedAt ? <Button title="Receipt" kind="plain" icon="receipt-outline" onPress={() => setReceipt(true)} /> : null}
-      {!b.can.confirmArrival && b.confirmedAt ? <Button title="Report a problem" kind="plain" icon="flag-outline" onPress={() => to('/problem/[id]')} /> : null}
+      {b.can.confirmArrival && !arrivalAsked ? <Button title="I have already arrived" kind="plain" icon="flag-outline" onPress={() => { confirm.reset(); setArrived(true); }} /> : null}
+      {!arrivalAsked && b.confirmedAt ? <Button title="Report a problem" kind="plain" icon="alert-circle-outline" onPress={() => to('/problem/[id]')} /> : null}
       {b.can.cancel ? <Button title="Cancel booking" kind="link" onPress={() => { cancel.reset(); setCancelling(true); }} /> : null}
 
       <DemoSteps status={b.status} arrived={!!b.driverCompletedAt} id={id} />
@@ -89,6 +93,11 @@ export default function BookingScreen() {
         <ReasonSheet open onClose={() => setCancelling(false)} title="Cancel this booking?" reasons={REASONS} confirm="Cancel booking" busy={cancel.isPending || terms.isPending} error={terms.error ?? cancel.error}
           body={terms.data ? `${terms.data.explanation}${b.confirmedAt ? ` You get back ${naira(terms.data.refundKobo)}.` : ''}` : 'Working out your refund…'} onConfirm={(r) => cancel.mutate(r)} />
       ) : null}
+      <Sheet open={arrived} onClose={() => setArrived(false)} title="Have you arrived?">
+        <Txt>Confirm only once you are at {t.dropoff.name}. After this, the driver can be paid.</Txt>
+        <Problem of={confirm.error} />
+        <Button title="Yes, I am there" busy={confirm.isPending} onPress={() => confirm.mutate()} />
+      </Sheet>
       {receipt ? <ReceiptSheet id={id} onClose={() => setReceipt(false)} /> : null}
     </Screen>
   );
