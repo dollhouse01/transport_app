@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
+import { AppError } from '@/api/client';
 import { dateTimeLabel, countdown, naira } from '@/lib/format';
+import { walletPart } from '@/lib/wallet';
 import { openCheckout } from '@/state/checkout';
 import { api, useConfig } from '@/state/session';
 import { useAction } from '@/state/useAction';
@@ -16,11 +18,14 @@ export default function Checkout() {
   const left = useTimeLeft(booking.data?.payBefore ?? null);
   const wallet = useQuery({ queryKey: ['wallet'], queryFn: api.wallet });
   const [useWallet, setUseWallet] = useState(true);
-  const due = booking.data ? booking.data.totalKobo - booking.data.fromWalletKobo : 0;
-  const spendable = wallet.data?.status === 'active' ? wallet.data.balanceKobo + wallet.data.creditKobo : 0;
-  const fromWallet = useWallet ? Math.min(spendable, due) : 0;
+  const total = booking.data?.totalKobo ?? 0;
+  // Every attempt sets the wallet's part anew, so what an earlier one set aside can be used again or freed.
+  const spendable = wallet.data?.status === 'active' ? wallet.data.balanceKobo + wallet.data.creditKobo + (booking.data?.fromWalletKobo ?? 0) : 0;
+  const fromWallet = useWallet ? walletPart(total, spendable) : 0;
   const pay = useAction(async () => {
     const { payment, checkoutUrl } = await api.initializePayment({ bookingId: id, useWallet: fromWallet > 0 });
+    // Never send someone to pay an amount other than the one on the button.
+    if (checkoutUrl && payment.amountKobo !== total - fromWallet) throw new AppError('INVALID_STATE', 'The amount to pay has changed. Check it and try again.');
     await openCheckout(router, payment.reference, checkoutUrl);
   });
 
@@ -30,7 +35,7 @@ export default function Checkout() {
   const c = config.data?.cancellation;
   return (
     <Screen edges={['bottom']} footer={b.can.pay
-      ? <><Problem of={pay.error} /><Button title={due > fromWallet ? `Pay ${naira(due - fromWallet)}` : 'Pay from wallet'} busy={pay.isPending} disabled={wallet.isPending} onPress={() => pay.mutate()} /></>
+      ? <><Problem of={pay.error} /><Button title={total > fromWallet ? `Pay ${naira(total - fromWallet)}` : 'Pay from wallet'} busy={pay.isPending} disabled={wallet.isPending} onPress={() => pay.mutate()} /></>
       : <Button title="Open booking" onPress={() => router.replace({ pathname: '/booking/[id]', params: { id } })} />}>
       <Txt kind="title">{route(b.trip)}</Txt>
       {b.can.pay && b.payBefore ? (
@@ -44,8 +49,8 @@ export default function Checkout() {
       </Card>
       <Card>
         <PriceLines b={b} />
-        {b.can.pay && spendable > 0 && due > 0 ? <Checkbox checked={useWallet} onChange={setUseWallet}>{`Use my wallet (${naira(spendable)})`}</Checkbox> : null}
-        {b.can.pay && b.fromWalletKobo + fromWallet > 0 ? <><Line label="From your wallet" value={naira(b.fromWalletKobo + fromWallet)} /><Line strong label="Left to pay by card" value={naira(due - fromWallet)} /></> : null}
+        {b.can.pay && spendable > 0 ? <Checkbox checked={useWallet} onChange={setUseWallet}>{`Use my wallet (${naira(spendable)})`}</Checkbox> : null}
+        {b.can.pay && fromWallet > 0 ? <><Line label="From your wallet" value={naira(fromWallet)} /><Line strong label="Left to pay by card" value={naira(total - fromWallet)} /></> : null}
       </Card>
       {c ? (
         <Card>

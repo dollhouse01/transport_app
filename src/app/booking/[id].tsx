@@ -45,7 +45,7 @@ export default function BookingScreen() {
         <BookingChip b={b} />
       </Row>
 
-      {b.can.pay ? <><Notice tone="wait" title="Not confirmed yet">Pay to keep your seat.</Notice><Button title={`Pay ${naira(b.totalKobo - b.fromWalletKobo)}`} onPress={() => to('/checkout/[id]')} /></> : null}
+      {b.can.pay ? <><Notice tone="wait" title="Not confirmed yet">Pay to keep your seat.</Notice><Button title="Pay now" onPress={() => to('/checkout/[id]')} /></> : null}
       {b.status === 'cancelled' || b.status === 'refund_pending' || b.status === 'refunded' ? (
         <Notice tone="plain" title={b.cancelReason ? `Cancelled: ${b.cancelReason}` : 'Cancelled'}>
           {b.status === 'refund_pending' ? 'Your refund is being sent.' : b.status === 'refunded' ? `${naira(b.refundedKobo)} was refunded.` : 'Nothing was charged.'}
@@ -100,7 +100,7 @@ export default function BookingScreen() {
             <>
               <Txt kind="label">Where should the refund go?</Txt>
               <Radio on={refundTo === 'original'} label="Back to my card or bank" onPress={() => setRefundTo('original')} />
-              <Radio on={refundTo === 'wallet'} label="To my InterRide wallet, at once" onPress={() => setRefundTo('wallet')} />
+              <Radio on={refundTo === 'wallet'} label="To my InterRide wallet, within minutes" onPress={() => setRefundTo('wallet')} />
               {refundTo === 'wallet' ? <Txt kind="small">You can spend it on trips. It can&apos;t be withdrawn.</Txt> : null}
               <Txt kind="label">Why are you cancelling?</Txt>
             </>

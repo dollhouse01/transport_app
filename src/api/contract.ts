@@ -281,7 +281,9 @@ export interface PublicDriver extends PublicUser {
 
 // ───────────────────────────── Files ─────────────────────────────
 
-export type FilePurpose = 'profile_photo' | 'identity' | 'licence' | 'selfie' | 'vehicle' | 'evidence';
+export type FilePurpose = 'profile_photo' | 'identity' | 'licence' | 'selfie' | 'vehicle' | 'evidence'
+  /** Uploaded by an admin with POST /admin/files. */
+  | 'company';
 
 /** POST /files, multipart: `file` (JPEG, PNG, WebP or PDF, at most 10 MB) and `purpose`. */
 export interface FileRef {
@@ -1713,7 +1715,7 @@ export interface AdvancedAnalytics {
   previous: { from: IsoDate; to: IsoDate };
   headline: {
     name: 'new_customers' | 'active_customers' | 'active_drivers' | 'paid_bookings' | 'collected' | 'fees';
-    /** Kobo for collected and fees. */
+    /** Kobo for collected and fees. Collected is after refunds; in PaymentsSummary it is before them. */
     value: number;
     previous: number;
   }[];

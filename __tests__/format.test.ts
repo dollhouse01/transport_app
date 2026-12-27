@@ -1,3 +1,4 @@
+import { walletPart } from '@/lib/wallet';
 import { addDays, countdown, dateTimeLabel, naira, parseNaira, watDate, watInstant } from '@/lib/format';
 import { linkFor } from '@/lib/links';
 import { normalisePhone, parseDate } from '@/lib/validate';
@@ -36,4 +37,12 @@ test('notifications open the right screen', () => {
   expect(linkFor({ type: 'offer_countered', data: { negotiationId: 'n' } })?.href).toEqual({ pathname: '/offer/[id]', params: { id: 'n' } });
   expect(linkFor({ type: 'offer_accepted', data: { negotiationId: 'n', bookingId: 'b' } })?.href).toEqual({ pathname: '/booking/[id]', params: { id: 'b' } });
   expect(linkFor({ type: 'trip_updated', data: {} })).toBeNull();
+});
+
+test('the wallet never leaves the card an amount too small to charge', () => {
+  expect(walletPart(1250000, 300000)).toBe(300000);
+  expect(walletPart(1250000, 1250000)).toBe(1250000);
+  expect(walletPart(1250000, 9000000)).toBe(1250000);
+  expect(walletPart(1250000, 1245000)).toBe(1240000);
+  expect(walletPart(1250000, 1240000)).toBe(1240000);
 });

@@ -67,7 +67,7 @@ function Result({ bookingId, status, reason }: { bookingId: string; status: stri
   if (status === 'failed') {
     return (
       <Screen edges={['bottom']}>
-        <Empty icon="close-circle-outline" title="The payment didn't go through" body={`${reason ?? 'No booking was made.'} ${b?.can.pay ? 'Your seat is still held, so you can try again.' : 'The seat hold has ended.'}`}
+        <Empty icon="close-circle-outline" title="The payment didn't go through" body={`${reason ? `${reason.replace(/\.$/, '')}.` : 'No booking was made.'} ${b?.can.pay ? 'Your seat is still held, so you can try again.' : 'The seat hold has ended.'}`}
           action={<Button title={b?.can.pay ? 'Try again' : 'Open booking'} onPress={b?.can.pay ? () => router.dismissTo({ pathname: '/checkout/[id]', params: { id: bookingId } }) : open} />} />
       </Screen>
     );

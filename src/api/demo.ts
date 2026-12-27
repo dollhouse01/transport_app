@@ -1,4 +1,5 @@
 import { addDays, watDate, watInstant } from '@/lib/format';
+import { walletPart } from '@/lib/wallet';
 import { normalisePhone } from '@/lib/validate';
 import { AppError, type InterRideApi } from './client';
 import type * as C from './contract';
@@ -428,8 +429,9 @@ export class DemoBackend implements InterRideApi {
   /** Sets the wallet's part of a booking aside: credit first, then balance. */
   private spendWallet(b: StoredBooking) {
     const { balanceKobo, creditKobo } = this.st.wallet;
-    const credit = Math.min(creditKobo, b.totalKobo - b.fromWalletKobo);
-    const balance = Math.min(balanceKobo, b.totalKobo - b.fromWalletKobo - credit);
+    const part = walletPart(b.totalKobo, balanceKobo + creditKobo);
+    const credit = Math.min(creditKobo, part);
+    const balance = part - credit;
     this.walletEntry('booking_payment', 'credit', -credit, { bookingId: b.id });
     this.walletEntry('booking_payment', 'balance', -balance, { bookingId: b.id });
     b.fromWalletKobo += credit + balance;
@@ -729,6 +731,8 @@ export class DemoBackend implements InterRideApi {
   initializePayment: InterRideApi['initializePayment'] = ({ bookingId, useWallet }) => this.authed(() => {
     const b = this.findBooking(bookingId);
     if (!this.bookingView(b).can.pay) fail('PAYMENT_WINDOW_CLOSED', 'This booking is no longer waiting for payment.');
+    // Each attempt decides the wallet's part again.
+    this.releaseWallet(b);
     if (useWallet) this.spendWallet(b);
     const cardKobo = b.totalKobo - b.fromWalletKobo;
     const payment: C.Payment = {

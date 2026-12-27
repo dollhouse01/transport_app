@@ -178,3 +178,13 @@ test('data saved by an older version of the app still opens', async () => {
   const old = new DemoBackend({ now: () => now, load: async () => JSON.stringify({ seq: 1, signedIn: true, trips: [], negotiations: [], bookings: [], notices: [] }) });
   expect(await old.wallet()).toMatchObject({ balanceKobo: 0, creditKobo: 0 });
 });
+
+test('each payment attempt decides the wallet part again', async () => {
+  await addMoney(300000);
+  const [t] = await find();
+  const b = await api.book({ tripId: t.id, seats: 1 });
+  expect((await api.initializePayment({ bookingId: b.id, useWallet: true })).payment.amountKobo).toBe(b.totalKobo - 300000);
+  expect((await api.initializePayment({ bookingId: b.id, useWallet: true })).payment.amountKobo).toBe(b.totalKobo - 300000);
+  expect((await api.initializePayment({ bookingId: b.id, useWallet: false })).payment.amountKobo).toBe(b.totalKobo);
+  expect((await api.wallet()).balanceKobo).toBe(300000);
+});
