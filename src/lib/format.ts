@@ -57,3 +57,5 @@ export function agoLabel(iso: string, now = Date.now()): string {
 }
 
 export const seatsLabel = (n: number) => `${n} ${n === 1 ? 'seat' : 'seats'}`;
+
+export const hoursLabel = (n: number) => `${n} ${n === 1 ? 'hour' : 'hours'}`;

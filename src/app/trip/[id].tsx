@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { dateTimeLabel, naira, parseNaira, seatsLabel, timeLabel, watDate } from '@/lib/format';
+import { rulesFor } from '@/lib/places';
 import { api, useConfig, useMe } from '@/state/session';
 import { useAction } from '@/state/useAction';
 import { Button, Card, Field, Loading, LoadFailed, Notice, Row, Screen, Stepper, strong, Txt } from '@/ui/kit';
@@ -26,6 +27,7 @@ export default function TripScreen() {
   if (trip.isPending) return <Loading />;
   if (trip.isError) return <LoadFailed error={trip.error} retry={() => void trip.refetch()} />;
   const t = trip.data;
+  const fee = config.data ? rulesFor(config.data, t).fee : null;
   const mine = open.data?.items.find((n) => n.trip.id === id && (n.turn || n.status === 'accepted'));
   const bookable = t.status === 'published' && t.seatsAvailable >= seats;
   const send = () => {
@@ -81,8 +83,8 @@ export default function TripScreen() {
           {seats > 1 && parseNaira(price) ? <Txt style={strong}>{naira(parseNaira(price)! * seats)} for {seats} seats</Txt> : null}
           <Problem of={offer.error} />
           <Button kind="offer" title="Send offer" disabled={!bookable || book.isPending} busy={offer.isPending} onPress={send} />
-          {config.data?.fee.type === 'fixed' ? <Txt kind="small">A booking fee of {naira(config.data.fee.amountKobo)} is added once per booking.</Txt>
-            : config.data?.fee.type === 'percent' ? <Txt kind="small">A booking fee of {config.data.fee.percent}% is added.</Txt> : null}
+          {fee?.type === 'fixed' ? <Txt kind="small">A booking fee of {naira(fee.amountKobo)} is added once per booking.</Txt>
+            : fee?.type === 'percent' ? <Txt kind="small">A booking fee of {fee.percent}% is added.</Txt> : null}
         </>
       )}
     </Screen>

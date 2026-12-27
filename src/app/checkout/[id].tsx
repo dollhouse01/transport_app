@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { AppError } from '@/api/client';
-import { dateTimeLabel, countdown, naira } from '@/lib/format';
+import { dateTimeLabel, countdown, hoursLabel, naira } from '@/lib/format';
 import { walletPart } from '@/lib/wallet';
 import { openCheckout } from '@/state/checkout';
+import { rulesFor } from '@/lib/places';
 import { api, useConfig } from '@/state/session';
 import { useAction } from '@/state/useAction';
 import { Button, Card, Checkbox, Line, Loading, LoadFailed, Notice, Screen, Txt } from '@/ui/kit';
@@ -32,7 +33,7 @@ export default function Checkout() {
   if (booking.isPending) return <Loading />;
   if (booking.isError) return <LoadFailed error={booking.error} retry={() => void booking.refetch()} />;
   const b = booking.data;
-  const c = config.data?.cancellation;
+  const c = config.data ? rulesFor(config.data, b.trip).cancellation : null;
   return (
     <Screen edges={['bottom']} footer={b.can.pay
       ? <><Problem of={pay.error} /><Button title={total > fromWallet ? `Pay ${naira(total - fromWallet)}` : 'Pay from wallet'} busy={pay.isPending} disabled={wallet.isPending} onPress={() => pay.mutate()} /></>
@@ -56,7 +57,7 @@ export default function Checkout() {
         <Card>
           <Txt kind="label">If you cancel</Txt>
           <Txt kind="small">
-            {c.fullRefundHoursBefore} hours or more before departure: you get the whole fare back. Later than that: {c.lateRefundPercent}% of the fare.
+            {hoursLabel(c.fullRefundHoursBefore)} or more before departure: you get the whole fare back. Later than that: {c.lateRefundPercent}% of the fare.
             {c.feeRefundable ? ' The booking fee is refunded too.' : ' The booking fee is not refunded.'} If the driver cancels, you get everything back.
           </Txt>
         </Card>

@@ -1,5 +1,5 @@
 /**
- * InterRide API contract, v1.1. Types only: no runtime code, safe to copy into any client.
+ * Ride2Geda API contract, v1.1. Types only: no runtime code, safe to copy into any client.
  * The API itself compiles against this file, so its replies cannot drift from it unnoticed.
  * Endpoints, rules and error codes: API.md in this folder.
  *
@@ -152,11 +152,9 @@ export type TicketPriority = 'normal' | 'high' | 'urgent';
 // ───────────────────────────── Config and places ─────────────────────────────
 
 /** GET /config. Public. */
-export interface PublicConfig {
-  currency: 'NGN';
+/** The rules that differ between long trips and short rides. */
+export interface TripRules {
   fee: FeeRule;
-  /** Counteroffers allowed after the passenger's opening offer, counting both sides. */
-  maxCounterOffers: number;
   minOfferPercent: number;
   offerExpiryMinutes: number;
   paymentWindowMinutes: number;
@@ -169,6 +167,15 @@ export interface PublicConfig {
     /** Whether the booking fee also comes back when the passenger cancels. */
     feeRefundable: boolean;
   };
+}
+
+/** The TripRules at the top level are for trips whose `scope` is "intercity". */
+export interface PublicConfig extends TripRules {
+  currency: 'NGN';
+  /** The rules for trips whose `scope` is "local". */
+  local: TripRules;
+  /** Counteroffers allowed after the passenger's opening offer, counting both sides. */
+  maxCounterOffers: number;
   termsVersion: string;
   /** When true, a customer needs approved KYC before an offer or a booking. */
   customerKycRequired: boolean;
@@ -181,12 +188,18 @@ export interface PublicConfig {
 /** Charged once per booking, on top of the fare. */
 export type FeeRule = { type: 'fixed'; amountKobo: Kobo } | { type: 'percent'; percent: number };
 
+/** A city, or an area of one. */
 export interface City {
   /** Slug, for example "abuja". */
   id: string;
   name: string;
   state: string;
-  /** The middle of the city, near enough for a map. */
+  /**
+   * For an area in or around a big city, that city's id: "abuja" for Kubwa, and also for Suleja and Mararaba, which are
+   * in other states. Null for everything else, Abuja included.
+   */
+  metro: Id | null;
+  /** The middle of the place, near enough for a map. */
   lat: number;
   lng: number;
 }
@@ -350,7 +363,7 @@ export interface SubmitDriverVerificationRequest {
   licenceExpiresOn: IsoDate;
   licenceFileId: Id;
   selfieFileId: Id;
-  /** The driver agrees to InterRide checking these details with the issuing authority. */
+  /** The driver agrees to Ride2Geda checking these details with the issuing authority. */
   identityCheckConsent?: boolean;
 }
 
@@ -521,6 +534,7 @@ export interface CreateTripRequest {
 /** With an active booking or hold, only seats, luggageAllowance and notes can change. */
 export type UpdateTripRequest = Partial<Omit<CreateTripRequest, 'status'>>;
 
+/** `from` and `to` are city ids. A big city also finds trips from or to its areas. On a long trip, an area also finds trips that only name its city. */
 export interface TripSearchQuery extends PageQuery {
   from: string;
   to: string;
@@ -539,9 +553,13 @@ export interface TripSearchQuery extends PageQuery {
   sort?: 'departure' | 'fare' | 'rating';
 }
 
+/** local: both ends are in or around the same big city, so the short-ride rules apply. */
+export type TripScope = 'local' | 'intercity';
+
 export interface Trip {
   id: Id;
   status: TripStatus;
+  scope: TripScope;
   origin: City;
   destination: City;
   pickup: Place;
@@ -663,7 +681,7 @@ export interface CreateBookingRequest {
 
 export interface Booking {
   id: Id;
-  /** For people, for example "IR-7K2M9QXA". */
+  /** For people, for example "R2G-7K2M9QXA". */
   reference: string;
   status: BookingStatus;
   myRole: Party;
@@ -806,7 +824,7 @@ export interface Receipt {
 
 /**
  * Balance is the customer's own money: top-ups, and refunds they chose to keep here. Credit is a gift
- * from InterRide, and can expire. Both pay for bookings; neither can be withdrawn.
+ * from Ride2Geda, and can expire. Both pay for bookings; neither can be withdrawn.
  */
 export interface MyWallet {
   balanceKobo: Kobo;
@@ -1295,6 +1313,17 @@ export interface Settings {
   noShowGraceMinutes: number;
   /** After the driver completes, silence from the passenger for this long counts as confirmed. */
   completionTimeoutHours: number;
+  /** The same rules for short rides in and around one city. */
+  localFeeType: 'fixed' | 'percent';
+  localFeeFixedKobo: Kobo;
+  localFeePercent: number;
+  localMinOfferPercent: number;
+  localOfferExpiryMinutes: number;
+  localPaymentWindowMinutes: number;
+  localCancelFullRefundHoursBefore: number;
+  localCancelLateRefundPercent: number;
+  localCancelFeeRefundable: boolean;
+  localNoShowGraceMinutes: number;
   customerKycRequired: boolean;
   /** Refuse a selfie that did not come from a liveness check, for passengers and drivers. */
   livenessRequired: boolean;

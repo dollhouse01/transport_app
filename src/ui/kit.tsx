@@ -96,7 +96,7 @@ export function Select({ label, value, options, onChange, placeholder = 'Choose'
   const box = useFieldBox();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
-  const shown = options.filter((o) => o.label.toLowerCase().includes(text.trim().toLowerCase()));
+  const shown = options.filter((o) => `${o.label} ${o.detail ?? ''}`.toLowerCase().includes(text.trim().toLowerCase()));
   const current = options.find((o) => o.value === value);
   return (
     <View style={box}>

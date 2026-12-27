@@ -1,6 +1,6 @@
 # Ride2Geda mobile app
 
-One React Native (Expo) app for passengers and drivers of Ride2Geda, the Nigerian interstate seat-sharing marketplace. The backend and admin console live in `dollhouse01/transport`.
+One React Native (Expo) app for passengers and drivers of Ride2Geda, the Nigerian seat-sharing marketplace: short rides around Abuja, and trips between cities. The backend and admin console live in `dollhouse01/transport`.
 
 ## Run it
 

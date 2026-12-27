@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import type { Vehicle } from '@/api/contract';
 import { addDays, dateTimeLabel, parseNaira, watDate, watInstant } from '@/lib/format';
+import { placeOptions, routeError } from '@/lib/places';
 import { api, useConfig } from '@/state/session';
 import { useAction } from '@/state/useAction';
 import { DriverGate } from '@/ui/DriverGate';
@@ -32,8 +33,8 @@ function PostForm({ vehicles }: { vehicles: Vehicle[] }) {
   const arrival = f.hours ? new Date(Date.parse(departureAt) + Number(f.hours) * 3600000).toISOString() : null;
   const fare = parseNaira(f.price);
   const errors = {
-    from: f.from ? null : 'Choose a city.',
-    to: !f.to ? 'Choose a city.' : city(f.from)?.state === city(f.to)?.state ? 'Choose a city in another state.' : null,
+    from: f.from ? null : 'Choose a place.',
+    to: routeError(city(f.from), city(f.to)),
     time: Date.parse(departureAt) > pressedAt ? null : 'Choose a time that is still to come.',
     hours: f.hours ? null : 'Choose the journey time.',
     price: fare ? null : 'Enter a whole amount in naira.',
@@ -61,15 +62,15 @@ function PostForm({ vehicles }: { vehicles: Vehicle[] }) {
 
   if (config.isPending) return <Loading />;
   if (config.isError) return <LoadFailed error={config.error} retry={() => void config.refetch()} />;
-  const cities = config.data.cities.map((c) => ({ value: c.id, label: c.name, detail: c.state }));
+  const cities = placeOptions(config.data.cities);
 
   return (
     <Screen>
       <Txt kind="title">Post a trip</Txt>
       <Card style={{ gap: 14 }}>
         <Row style={{ alignItems: 'flex-start' }}>
-          <Select search label="From" value={f.from} options={cities} onChange={set('from')} placeholder="City" error={show('from')} />
-          <Select search label="To" value={f.to} options={cities} onChange={set('to')} placeholder="City" error={show('to')} />
+          <Select search label="From" value={f.from} options={cities} onChange={set('from')} placeholder="Place" error={show('from')} />
+          <Select search label="To" value={f.to} options={cities} onChange={set('to')} placeholder="Place" error={show('to')} />
         </Row>
         <DayPicker value={f.date} onChange={set('date')} />
         <Row style={{ alignItems: 'flex-start' }}>
