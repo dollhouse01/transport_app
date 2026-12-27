@@ -125,7 +125,7 @@ function Rider({ b }: { b: Booking }) {
       <Sheet open={open} onClose={() => setOpen(false)} title={`Check in ${b.passenger.displayName}`}>
         <Txt>Ask the passenger to read you their boarding code.</Txt>
         {demoCode.data ? <Notice tone="wait">Demo: the passenger reads out {demoCode.data}.</Notice> : null}
-        <Field label="Boarding code" value={code} onChangeText={(v) => setCode(v.trim().toUpperCase())} keyboardType="number-pad" maxLength={8} autoFocus style={{ fontSize: 24, letterSpacing: 6 }} />
+        <Field label="Boarding code" value={code} onChangeText={(v) => setCode(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={4} autoFocus style={{ fontSize: 24, letterSpacing: 6 }} />
         <Problem of={checkIn.error} />
         <Button title="Check in" disabled={code.length < 4} busy={checkIn.isPending} onPress={() => checkIn.mutate()} />
       </Sheet>
