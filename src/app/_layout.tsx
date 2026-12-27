@@ -1,0 +1,73 @@
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SessionProvider, useSession } from '@/state/session';
+import { openTappedPushes } from '@/state/push';
+import { TripTracker } from '@/state/TripTracker';
+import { Button, Empty, Screen } from '@/ui/kit';
+import { colors } from '@/ui/theme';
+
+void SplashScreen.preventAutoHideAsync();
+
+export default function Root() {
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="dark" />
+      <SessionProvider><Navigation /></SessionProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function Navigation() {
+  const { status, retry } = useSession();
+  useEffect(() => { if (status !== 'loading') void SplashScreen.hideAsync(); }, [status]);
+  useEffect(() => (status === 'signed-in' ? openTappedPushes() : undefined), [status]);
+  if (status === 'loading') return null;
+  if (status === 'offline') {
+    return (
+      <Screen edges={['top']}>
+        <Empty icon="cloud-offline-outline" title="No connection" body="InterRide couldn't be reached. You are still signed in." action={<Button title="Try again" onPress={retry} />} />
+      </Screen>
+    );
+  }
+  const signedIn = status === 'signed-in';
+  return (
+    <>
+      {signedIn ? <TripTracker /> : null}
+      <Stack screenOptions={{
+        headerStyle: { backgroundColor: colors.bg }, headerShadowVisible: false, headerTintColor: colors.green, headerTitleStyle: { color: colors.ink },
+        contentStyle: { backgroundColor: colors.bg }, headerBackButtonDisplayMode: 'minimal',
+      }}>
+        <Stack.Protected guard={signedIn} redirectTo="/welcome">
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="trip/[id]" options={{ title: 'Trip' }} />
+          <Stack.Screen name="offer/[id]" options={{ title: 'Offer' }} />
+          <Stack.Screen name="checkout/[id]" options={{ title: 'Pay for your seat' }} />
+          <Stack.Screen name="demo-checkout" options={{ title: 'Demo payment page' }} />
+          <Stack.Screen name="payment" options={{ title: 'Payment' }} dangerouslySingular />
+          <Stack.Screen name="booking/[id]" options={{ title: 'Booking' }} />
+          <Stack.Screen name="chat/[id]" options={{ title: 'Messages' }} />
+          <Stack.Screen name="review/[id]" options={{ title: 'Rate this journey' }} />
+          <Stack.Screen name="problem/[id]" options={{ title: 'Report a problem' }} />
+          <Stack.Screen name="drive/[id]" options={{ title: 'Your trip' }} />
+          <Stack.Screen name="drive/edit" options={{ title: 'Edit trip' }} />
+          <Stack.Screen name="driver/verification" options={{ title: 'Driver verification' }} />
+          <Stack.Screen name="driver/vehicle" options={{ title: 'Add a vehicle' }} />
+          <Stack.Screen name="driver/earnings" options={{ title: 'Earnings' }} />
+          <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+          <Stack.Screen name="profile" options={{ title: 'Your details' }} />
+          <Stack.Screen name="support" options={{ title: 'Help and reports' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!signedIn} redirectTo="/">
+          <Stack.Screen name="(auth)/welcome" options={{ headerShown: false }} />
+          <Stack.Screen name="(auth)/sign-up" options={{ title: 'Create account' }} />
+          <Stack.Screen name="(auth)/verify" options={{ title: 'Verify your number' }} />
+          <Stack.Screen name="(auth)/sign-in" options={{ title: 'Sign in' }} />
+          <Stack.Screen name="(auth)/reset" options={{ title: 'Reset password' }} />
+        </Stack.Protected>
+      </Stack>
+    </>
+  );
+}

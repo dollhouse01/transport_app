@@ -1,0 +1,70 @@
+{
+  "expo": {
+    "name": "InterRide",
+    "slug": "interride",
+    "scheme": "interride",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#F3F5F1",
+    "android": {
+      "package": "com.interride.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B6B4F",
+        "foregroundImage": "./assets/adaptive.png",
+        "monochromeImage": "./assets/adaptive.png"
+      },
+      "softwareKeyboardLayoutMode": "resize",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.interride.app",
+      "supportsTablet": false
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      "expo-web-browser",
+      "expo-system-ui",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 160,
+          "backgroundColor": "#0B6B4F"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "InterRide uses the camera for your ID, licence, vehicle papers and profile photo.",
+          "photosPermission": "InterRide lets you choose photos of your ID, vehicle papers and profile.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "InterRide shares your position with your passengers during a journey you are driving, and with our safety team if you raise an SOS."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0B6B4F"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
