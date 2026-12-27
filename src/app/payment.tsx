@@ -1,24 +1,49 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { AppError } from '@/api/client';
+import { naira } from '@/lib/format';
 import { api, queryClient } from '@/state/session';
 import { Button, Empty, Loading, LoadFailed, Screen } from '@/ui/kit';
 import { useBooking } from '@/ui/parts';
+
+/** The gateway returns to the same link for bookings and wallet top-ups, with only a reference. */
+async function find(reference: string) {
+  try {
+    return { kind: 'booking' as const, ...(await api.payment(reference)) };
+  } catch (e) {
+    if (!(e instanceof AppError) || e.code !== 'NOT_FOUND') throw e;
+    return { kind: 'top-up' as const, ...(await api.topUp(reference)) };
+  }
+}
 
 /** Opened when the gateway's page closes, also by the link it returns to. The server alone says whether money arrived. */
 export default function PaymentResult() {
   const { reference } = useLocalSearchParams<{ reference: string }>();
   const payment = useQuery({
-    queryKey: ['payment', reference], queryFn: () => api.payment(reference), enabled: !!reference,
+    queryKey: ['payment', reference], queryFn: () => find(reference), enabled: !!reference,
     refetchInterval: (q) => (!q.state.data || q.state.data.status === 'pending' ? 3000 : false),
   });
   const status = payment.data?.status;
-  useEffect(() => { if (status && status !== 'pending') void queryClient.invalidateQueries({ queryKey: ['booking'] }); }, [status]);
+  useEffect(() => { if (status && status !== 'pending') for (const key of ['booking', 'wallet']) void queryClient.invalidateQueries({ queryKey: [key] }); }, [status]);
 
   if (!reference) return <Empty icon="card-outline" title="No payment to show" />;
   if (payment.isPending) return <Loading />;
   if (payment.isError) return <LoadFailed error={payment.error} retry={() => void payment.refetch()} />;
+  if (payment.data.kind === 'top-up') return <TopUpResult status={payment.data.status} amountKobo={payment.data.amountKobo} />;
   return <Result bookingId={payment.data.bookingId} status={payment.data.status} reason={payment.data.failureReason} />;
+}
+
+function TopUpResult({ status, amountKobo }: { status: string; amountKobo: number }) {
+  const router = useRouter();
+  const done = <Button title="Open wallet" onPress={() => router.dismissTo('/wallet')} />;
+  return (
+    <Screen edges={['bottom']}>
+      {status === 'pending' ? <><Loading /><Empty icon="time-outline" title="Checking your payment" body="If you paid, it is safe to leave. The money shows in your wallet as soon as the bank answers." action={done} /></>
+        : status === 'successful' ? <Empty icon="checkmark-circle" title={`${naira(amountKobo)} added to your wallet`} action={done} />
+          : <Empty icon="close-circle-outline" title="The payment didn't go through" body="Nothing was added to your wallet." action={done} />}
+    </Screen>
+  );
 }
 
 function Result({ bookingId, status, reason }: { bookingId: string; status: string; reason: string | null }) {

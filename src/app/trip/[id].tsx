@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { dateTimeLabel, naira, parseNaira, seatsLabel, timeLabel, watDate } from '@/lib/format';
-import { api, useConfig } from '@/state/session';
+import { api, useConfig, useMe } from '@/state/session';
 import { useAction } from '@/state/useAction';
 import { Button, Card, Field, Loading, LoadFailed, Notice, Row, Screen, Stepper, strong, Txt } from '@/ui/kit';
 import { DriverBlock, Fare, live, Problem, route, TripPlaces } from '@/ui/parts';
@@ -12,6 +12,7 @@ export default function TripScreen() {
   const { id, seats: asked } = useLocalSearchParams<{ id: string; seats?: string }>();
   const router = useRouter();
   const config = useConfig();
+  const me = useMe();
   const trip = useQuery({ queryKey: ['trip', id], queryFn: () => api.trip(id), ...live() });
   const open = useQuery({ queryKey: ['negotiations', 'passenger'], queryFn: () => api.negotiations('passenger') });
   const reviews = useQuery({ queryKey: ['reviews', trip.data?.driver.id], queryFn: () => api.reviews(trip.data!.driver.id), enabled: !!trip.data });
@@ -63,6 +64,11 @@ export default function TripScreen() {
         </>
       ) : !['published', 'full'].includes(t.status) || t.seatsAvailable === 0 ? (
         <Notice tone="plain" title={t.status === 'full' || t.seatsAvailable === 0 ? 'This trip is full' : 'This trip is no longer taking bookings'}>Go back to see other trips.</Notice>
+      ) : config.data?.customerKycRequired && me.data && me.data.kycStatus !== 'approved' && me.data.driverStatus !== 'approved' ? (
+        <>
+          <Notice tone="wait" title={me.data.kycStatus === 'pending' ? 'We are checking your identity' : 'Confirm your identity first'}>{me.data.kycStatus === 'pending' ? 'You can book as soon as it is approved.' : 'InterRide checks every passenger once before their first booking.'}</Notice>
+          <Button title={me.data.kycStatus === 'pending' ? 'See progress' : 'Confirm my identity'} onPress={() => router.push('/identity')} />
+        </>
       ) : (
         <>
           <Row><Stepper label="Seats" value={seats} max={t.seatsAvailable} onChange={setSeats} /></Row>

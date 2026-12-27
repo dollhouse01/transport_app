@@ -37,6 +37,13 @@ export interface InterRideApi {
   createTicket(input: C.CreateTicketRequest): Promise<C.Ticket>;
   tickets(): Promise<C.Page<C.Ticket>>;
 
+  kyc(): Promise<C.CustomerKyc>;
+  submitKyc(input: C.SubmitKycRequest): Promise<C.CustomerKyc>;
+  wallet(): Promise<C.MyWallet>;
+  redeem(code: string): Promise<C.MyWallet>;
+  startTopUp(amountKobo: C.Kobo): Promise<C.TopUpResponse>;
+  topUp(reference: string): Promise<C.TopUp>;
+
   driverVerification(): Promise<C.DriverVerification>;
   submitDriverVerification(input: C.SubmitDriverVerificationRequest): Promise<C.DriverVerification>;
   vehicles(): Promise<C.Vehicle[]>;
@@ -72,7 +79,7 @@ export interface InterRideApi {
   book(input: C.CreateBookingRequest): Promise<C.Booking>;
   booking(id: C.Id): Promise<C.Booking>;
   cancellation(id: C.Id): Promise<C.CancellationPreview>;
-  cancelBooking(id: C.Id, reason: string): Promise<C.Booking>;
+  cancelBooking(id: C.Id, input: C.CancelBookingRequest): Promise<C.Booking>;
   checkIn(id: C.Id, code: string): Promise<C.Booking>;
   markNoShow(id: C.Id): Promise<C.Booking>;
   confirmArrival(id: C.Id): Promise<C.Booking>;

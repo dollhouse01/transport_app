@@ -1,5 +1,5 @@
 import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { verificationLook } from '@/lib/status';
 import { useMe, useSession } from '@/state/session';
@@ -18,8 +18,8 @@ export default function Account() {
   if (me.isPending) return <Loading />;
   if (me.isError) return <LoadFailed error={me.error} retry={() => void me.refetch()} />;
   const m = me.data;
-  const link = (icon: IconName, title: string, href: Href) => (
-    <Card onPress={() => router.push(href)} label={title}><Row><Icon name={icon} color={colors.green} /><Txt style={{ flex: 1 }}>{title}</Txt><Icon name="chevron-forward" size={18} color={colors.muted} /></Row></Card>
+  const link = (icon: IconName, title: string, href: Href, extra?: ReactNode) => (
+    <Card onPress={() => router.push(href)} label={title}><Row><Icon name={icon} color={colors.green} /><Txt style={{ flex: 1 }}>{title}</Txt>{extra}<Icon name="chevron-forward" size={18} color={colors.muted} /></Row></Card>
   );
   return (
     <Screen onRefresh={() => { void me.refetch(); void vehicles.refetch(); }}>
@@ -31,6 +31,8 @@ export default function Account() {
         </Row>
       </Card>
       {!m.emergencyContact ? <Notice tone="wait" title="Add an emergency contact">Our safety team can reach them if you raise an SOS on a trip.</Notice> : null}
+      {link('wallet-outline', 'Wallet', '/wallet')}
+      {link('id-card-outline', 'Identity check', '/identity', <Chip {...verificationLook[m.kycStatus]} />)}
       {link('ticket-outline', 'Help and reports', '/support')}
 
       <Row style={{ justifyContent: 'space-between' }}><Txt kind="heading">Driving</Txt><Chip {...verificationLook[m.driverStatus]} /></Row>

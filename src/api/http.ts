@@ -155,6 +155,13 @@ export class HttpApi implements InterRideApi {
   createTicket = (b: C.CreateTicketRequest) => this.post<C.Ticket>('/support/tickets', b);
   tickets = () => this.get<C.Page<C.Ticket>>('/support/tickets', { pageSize: 50 });
 
+  kyc = () => this.get<C.CustomerKyc>('/kyc');
+  submitKyc = (b: C.SubmitKycRequest) => this.post<C.CustomerKyc>('/kyc', b);
+  wallet = () => this.get<C.MyWallet>('/wallet', { pageSize: 50 });
+  redeem = (code: string) => this.post<C.MyWallet>('/wallet/redeem', { code });
+  startTopUp = (amountKobo: C.Kobo) => this.once<C.TopUpResponse>('/wallet/top-ups', { amountKobo });
+  topUp = (reference: string) => this.get<C.TopUp>(`/wallet/top-ups/${encodeURIComponent(reference)}`);
+
   driverVerification = () => this.get<C.DriverVerification>('/drivers/verification');
   submitDriverVerification = (b: C.SubmitDriverVerificationRequest) => this.post<C.DriverVerification>('/drivers/verification', b);
   vehicles = () => this.get<C.Vehicle[]>('/vehicles');
@@ -190,7 +197,7 @@ export class HttpApi implements InterRideApi {
   book = (b: C.CreateBookingRequest) => this.once<C.Booking>('/bookings', b);
   booking = (id: C.Id) => this.get<C.Booking>(`/bookings/${id}`);
   cancellation = (id: C.Id) => this.get<C.CancellationPreview>(`/bookings/${id}/cancellation`);
-  cancelBooking = (id: C.Id, reason: string) => this.post<C.Booking>(`/bookings/${id}/cancel`, { reason });
+  cancelBooking = (id: C.Id, b: C.CancelBookingRequest) => this.post<C.Booking>(`/bookings/${id}/cancel`, b);
   checkIn = (id: C.Id, code: string) => this.post<C.Booking>(`/bookings/${id}/check-in`, { code });
   markNoShow = (id: C.Id) => this.post<C.Booking>(`/bookings/${id}/no-show`);
   confirmArrival = (id: C.Id) => this.post<C.Booking>(`/bookings/${id}/confirm-arrival`);

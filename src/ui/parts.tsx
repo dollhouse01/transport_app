@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { Booking, FilePurpose, PublicDriver, PublicUser, Trip } from '@/api/contract';
 import { addDays, dateTimeLabel, dayLabel, naira, seatsLabel, watDate, watInstant } from '@/lib/format';
@@ -157,19 +157,24 @@ export function PhotoField({ label, purpose, value, onChange, hint }: {
   );
 }
 
+export const Radio = ({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) => (
+  <Pressable accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: on }} onPress={onPress} style={{ minHeight: 44, justifyContent: 'center' }}>
+    <Row><Icon name={on ? 'radio-button-on' : 'radio-button-off'} color={colors.green} /><Txt style={{ flex: 1 }}>{label}</Txt></Row>
+  </Pressable>
+);
+
 /** Asks for a reason, then for the go-ahead. */
-export function ReasonSheet({ open, onClose, title, body, reasons, confirm, busy, error, onConfirm }: {
-  open: boolean; onClose: () => void; title: string; body?: string; reasons: string[]; confirm: string; busy: boolean; error: unknown; onConfirm: (reason: string) => void;
+export function ReasonSheet({ open, onClose, title, body, reasons, confirm, busy, error, onConfirm, children }: {
+  open: boolean; onClose: () => void; title: string; body?: string; reasons: string[]; confirm: string; busy: boolean; error: unknown; onConfirm: (reason: string) => void; children?: ReactNode;
 }) {
   const [reason, setReason] = useState<string | null>(null);
   return (
     <Sheet open={open} onClose={onClose} title={title}>
-      {body ? <Txt>{body}</Txt> : null}
-      {reasons.map((r) => (
-        <Pressable key={r} accessibilityRole="radio" accessibilityState={{ checked: r === reason }} onPress={() => setReason(r)} style={{ minHeight: 44, justifyContent: 'center' }}>
-          <Row><Icon name={r === reason ? 'radio-button-on' : 'radio-button-off'} color={colors.green} /><Txt>{r}</Txt></Row>
-        </Pressable>
-      ))}
+      <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: space.sm }}>
+        {body ? <Txt>{body}</Txt> : null}
+        {children}
+        {reasons.map((r) => <Radio key={r} on={r === reason} label={r} onPress={() => setReason(r)} />)}
+      </ScrollView>
       <Problem of={error} />
       <Button title={confirm} kind="danger" disabled={!reason} busy={busy} onPress={() => reason && onConfirm(reason)} />
     </Sheet>

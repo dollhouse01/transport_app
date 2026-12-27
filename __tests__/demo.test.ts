@@ -124,3 +124,57 @@ test('a driver who cancels sends everyone their money back', async () => {
   await api.cancelTrip(t.id, 'I am unwell');
   expect((await api.tripBookings(t.id))[0].status).toBe('refund_pending');
 });
+
+async function addMoney(kobo: number) {
+  const { topUp } = await api.startTopUp(kobo);
+  await api.demoSettlePayment(topUp.reference, true);
+}
+
+test('a promotion code works once', async () => {
+  await expect(api.redeem('NOPE')).rejects.toEqual(code('PROMO_INVALID'));
+  expect(await api.redeem('welcome')).toMatchObject({ creditKobo: 200000, balanceKobo: 0 });
+  await expect(api.redeem('WELCOME')).rejects.toEqual(code('PROMO_INVALID'));
+});
+
+test('the wallet pays first and the card the rest, and an unpaid hold gives the wallet its part back', async () => {
+  await api.redeem('WELCOME');
+  await addMoney(300000);
+  const [t] = await find();
+  const b = await api.book({ tripId: t.id, seats: 1 });
+  const { payment, checkoutUrl } = await api.initializePayment({ bookingId: b.id, useWallet: true });
+  expect(payment.amountKobo).toBe(b.totalKobo - 500000);
+  expect(checkoutUrl).toBeTruthy();
+  expect(await api.wallet()).toMatchObject({ creditKobo: 0, balanceKobo: 0 });
+  pass(DEMO_CONFIG.paymentWindowMinutes * 60000);
+  expect((await api.booking(b.id)).status).toBe('expired');
+  expect(await api.wallet()).toMatchObject({ creditKobo: 200000, balanceKobo: 300000 });
+});
+
+test('a wallet that covers everything confirms at once, without a payment page', async () => {
+  await addMoney(2000000);
+  const [t] = await find();
+  const b = await api.book({ tripId: t.id, seats: 1 });
+  const { payment, checkoutUrl } = await api.initializePayment({ bookingId: b.id, useWallet: true });
+  expect(checkoutUrl).toBe('');
+  expect(payment).toMatchObject({ gateway: 'wallet', status: 'successful' });
+  expect((await api.booking(b.id)).status).toBe('confirmed');
+  const { refundKobo } = await api.cancellation(b.id);
+  expect((await api.cancelBooking(b.id, { reason: 'x' })).status).toBe('refunded');
+  expect((await api.wallet()).balanceKobo).toBe(2000000 - b.totalKobo + refundKobo);
+});
+
+test('a card payment is refunded to the card unless the passenger chooses the wallet', async () => {
+  for (const refundTo of ['original', 'wallet'] as const) {
+    const [t] = await find();
+    const b = await api.book({ tripId: t.id, seats: 1 });
+    await api.demoSettlePayment((await api.initializePayment({ bookingId: b.id })).payment.reference, true);
+    const { refundKobo } = await api.cancellation(b.id);
+    expect((await api.cancelBooking(b.id, { reason: 'x', refundTo })).status).toBe(refundTo === 'wallet' ? 'refunded' : 'refund_pending');
+    expect((await api.wallet()).balanceKobo).toBe(refundTo === 'wallet' ? refundKobo : 0);
+  }
+});
+
+test('data saved by an older version of the app still opens', async () => {
+  const old = new DemoBackend({ now: () => now, load: async () => JSON.stringify({ seq: 1, signedIn: true, trips: [], negotiations: [], bookings: [], notices: [] }) });
+  expect(await old.wallet()).toMatchObject({ balanceKobo: 0, creditKobo: 0 });
+});

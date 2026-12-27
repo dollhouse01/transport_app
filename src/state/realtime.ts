@@ -15,7 +15,7 @@ export function connectRealtime(origin: string, api: HttpApi, cache: QueryClient
   socket.on('trip.updated', () => refresh('trip', 'my-trips', 'booking', 'bookings', 'search'));
   socket.on('trip.location', (at) => cache.setQueryData(['location', at.tripId], at));
   socket.on('message.created', (m) => refresh(`messages-${m.bookingId}`));
-  socket.on('notification.created', () => refresh('notifications', 'me', 'driver', 'vehicles'));
+  socket.on('notification.created', () => refresh('notifications', 'me', 'driver', 'vehicles', 'kyc', 'wallet'));
   // Events missed while disconnected are not sent again.
   let connectedBefore = false;
   socket.on('connect', () => { if (connectedBefore) void cache.invalidateQueries(); connectedBefore = true; });

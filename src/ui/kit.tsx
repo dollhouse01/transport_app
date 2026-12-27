@@ -167,6 +167,20 @@ export function Stepper({ label, value, min = 1, max, onChange }: { label: strin
   );
 }
 
+export function Checkbox({ checked, onChange, error, children }: { checked: boolean; onChange: (checked: boolean) => void; error?: string | null; children: ReactNode }) {
+  return (
+    <View>
+      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => onChange(!checked)} style={{ minHeight: 48, justifyContent: 'center' }}>
+        <Row>
+          <Icon name={checked ? 'checkbox' : 'square-outline'} size={24} color={colors.green} />
+          <Txt style={{ flex: 1, fontSize: 14 }}>{children}</Txt>
+        </Row>
+      </Pressable>
+      {error ? <Txt kind="small" style={{ color: colors.red }}>{error}</Txt> : null}
+    </View>
+  );
+}
+
 type Tone = 'good' | 'wait' | 'bad' | 'plain';
 const TONES: Record<Tone, [string, string]> = {
   good: [colors.greenSoft, colors.green], wait: [colors.yellowSoft, '#7A5B00'], bad: [colors.redSoft, colors.red], plain: ['#E9ECE7', colors.muted],
@@ -235,7 +249,7 @@ const styles = StyleSheet.create({
   select: { flexDirection: 'row', alignItems: 'center' },
   option: { flexDirection: 'row', alignItems: 'center', minHeight: 52, borderBottomWidth: 1, borderColor: colors.line },
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(20,32,27,0.45)' },
-  sheet: { backgroundColor: colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: space.lg, gap: space.md, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  sheet: { maxHeight: '94%', backgroundColor: colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: space.lg, gap: space.md, width: '100%', maxWidth: 560, alignSelf: 'center' },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xs, paddingVertical: 0 },
   step: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   chip: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'flex-start' },

@@ -1,5 +1,5 @@
 /**
- * InterRide API contract, v1. Types only: no runtime code, safe to copy into any client.
+ * InterRide API contract, v1.1. Types only: no runtime code, safe to copy into any client.
  * The API itself compiles against this file, so its replies cannot drift from it unnoticed.
  * Endpoints, rules and error codes: API.md in this folder.
  *
@@ -68,6 +68,15 @@ export type ErrorCode =
   | 'PAYMENT_WINDOW_CLOSED'
   | 'PAYMENT_GATEWAY_ERROR'
   | 'BOARDING_CODE_INVALID'
+  | 'KYC_REQUIRED'
+  | 'CONSENT_REQUIRED'
+  | 'WALLET_FROZEN'
+  | 'WALLET_LIMIT'
+  | 'WALLET_TOP_UPS_OFF'
+  | 'PROMO_INVALID'
+  | 'TWO_STEP_REQUIRED'
+  | 'TWO_STEP_INVALID'
+  | 'OWN_REQUEST'
   | 'RATE_LIMITED'
   | 'INTERNAL';
 
@@ -157,6 +166,9 @@ export interface PublicConfig {
     feeRefundable: boolean;
   };
   termsVersion: string;
+  /** When true, a customer needs approved KYC before an offer or a booking. */
+  customerKycRequired: boolean;
+  walletTopUpsEnabled: boolean;
   cities: City[];
 }
 
@@ -168,6 +180,9 @@ export interface City {
   id: string;
   name: string;
   state: string;
+  /** The middle of the city, near enough for a map. */
+  lat: number;
+  lng: number;
 }
 
 // ───────────────────────────── Accounts ─────────────────────────────
@@ -230,6 +245,7 @@ export interface Me {
   emergencyContact: EmergencyContact | null;
   status: 'active' | 'suspended';
   driverStatus: VerificationStatus;
+  kycStatus: VerificationStatus;
   createdAt: IsoDateTime;
 }
 
@@ -289,6 +305,8 @@ export interface SubmitDriverVerificationRequest {
   licenceExpiresOn: IsoDate;
   licenceFileId: Id;
   selfieFileId: Id;
+  /** The driver agrees to InterRide checking these details with the issuing authority. */
+  identityCheckConsent?: boolean;
 }
 
 export interface DriverVerification {
@@ -304,6 +322,30 @@ export interface DriverVerification {
   identityFileId: Id | null;
   licenceFileId: Id | null;
   selfieFileId: Id | null;
+  submittedAt: IsoDateTime | null;
+  reviewedAt: IsoDateTime | null;
+  identityCheckConsentAt: IsoDateTime | null;
+}
+
+/** Customer KYC. Optional unless `customerKycRequired` is on. */
+export interface SubmitKycRequest {
+  dateOfBirth: IsoDate;
+  identityType: IdentityType;
+  identityNumber: string;
+  identityFileId: Id;
+  selfieFileId: Id;
+  address: string;
+  /** Must be true: the details are checked with the issuing authority. */
+  identityCheckConsent: true;
+}
+
+export interface CustomerKyc {
+  status: VerificationStatus;
+  reason: string | null;
+  dateOfBirth: IsoDate | null;
+  identityType: IdentityType | null;
+  identityNumberMasked: string | null;
+  address: string | null;
   submittedAt: IsoDateTime | null;
   reviewedAt: IsoDateTime | null;
 }
@@ -590,6 +632,8 @@ export interface Booking {
   /** What the passenger pays. */
   totalKobo: Kobo;
   refundedKobo: Kobo;
+  /** Already covered from the wallet. `totalKobo` less this is what the card pays. */
+  fromWalletKobo: Kobo;
   /** While the seats are held for payment. */
   payBefore: IsoDateTime | null;
   /** Passenger only, once paid. Read out to the driver at pickup. */
@@ -624,6 +668,12 @@ export interface CancellationPreview {
   refundKobo: Kobo;
   keptKobo: Kobo;
   explanation: string;
+}
+
+export interface CancelBookingRequest {
+  reason: string;
+  /** "wallet" turns the card's part of the refund into wallet balance at once. Default "original". */
+  refundTo?: 'original' | 'wallet';
 }
 
 export interface CheckInRequest {
@@ -662,11 +712,18 @@ export interface Review {
 
 export interface InitializePaymentRequest {
   bookingId: Id;
+  /** Spend wallet credit, then balance, first. The card pays the rest. */
+  useWallet?: boolean;
+  /** Where checkout returns to: the phone app (default) or the website. */
+  client?: 'app' | 'web';
 }
 
 export interface InitializePaymentResponse {
   payment: Payment;
-  /** Open in a browser or web view. The redirect afterwards proves nothing: ask GET /payments/:reference. */
+  /**
+   * Open in a browser or web view. The redirect afterwards proves nothing: ask GET /payments/:reference.
+   * Empty when the wallet paid for everything and the booking is already confirmed.
+   */
   checkoutUrl: string;
 }
 
@@ -675,7 +732,7 @@ export interface Payment {
   /** Unique per attempt. */
   reference: string;
   bookingId: Id;
-  gateway: 'paystack' | 'sandbox';
+  gateway: 'paystack' | 'sandbox' | 'wallet';
   amountKobo: Kobo;
   currency: 'NGN';
   status: PaymentStatus;
@@ -700,6 +757,67 @@ export interface Receipt {
   paidAt: IsoDateTime;
 }
 
+// ───────────────────────────── Wallet ─────────────────────────────
+
+/**
+ * Balance is the customer's own money: top-ups, and refunds they chose to keep here. Credit is a gift
+ * from InterRide, and can expire. Both pay for bookings; neither can be withdrawn.
+ */
+export interface MyWallet {
+  balanceKobo: Kobo;
+  creditKobo: Kobo;
+  status: 'active' | 'frozen';
+  /** The most the balance may hold; higher after KYC. */
+  limitKobo: Kobo;
+  entries: Page<WalletEntry>;
+}
+
+export type WalletEntryType =
+  | 'top_up'
+  | 'refund'
+  | 'goodwill_credit'
+  | 'promo_credit'
+  | 'credit_expired'
+  | 'booking_payment'
+  | 'booking_released'
+  | 'adjustment';
+
+export interface WalletEntry {
+  id: Id;
+  type: WalletEntryType;
+  bucket: 'balance' | 'credit';
+  /** Negative when spent. */
+  amountKobo: Kobo;
+  /** What that bucket holds after this entry. */
+  balanceAfterKobo: Kobo;
+  bookingId: Id | null;
+  note: string | null;
+  expiresOn: IsoDate | null;
+  createdAt: IsoDateTime;
+}
+
+export interface TopUpRequest {
+  amountKobo: Kobo;
+  /** As in InitializePaymentRequest. */
+  client?: 'app' | 'web';
+}
+
+export interface TopUp {
+  reference: string;
+  amountKobo: Kobo;
+  status: 'pending' | 'successful' | 'failed';
+  createdAt: IsoDateTime;
+}
+
+export interface TopUpResponse {
+  topUp: TopUp;
+  checkoutUrl: string;
+}
+
+export interface RedeemRequest {
+  code: string;
+}
+
 // ───────────────────────────── Notifications and support ─────────────────────────────
 
 export type NotificationType =
@@ -722,7 +840,10 @@ export type NotificationType =
   | 'driver_status_changed'
   | 'vehicle_status_changed'
   | 'payout_paid'
-  | 'ticket_updated';
+  | 'ticket_updated'
+  | 'kyc_status_changed'
+  | 'wallet_changed'
+  | 'announcement';
 
 export interface Notification {
   id: Id;
@@ -790,6 +911,8 @@ export type AdminRole = 'super_admin' | 'verifier' | 'support' | 'finance';
 export interface AdminLoginRequest {
   email: string;
   password: string;
+  /** Six digits. Send it after a first try answers TWO_STEP_REQUIRED. */
+  code?: string;
 }
 
 export interface Admin {
@@ -798,6 +921,7 @@ export interface Admin {
   email: string;
   role: AdminRole;
   active: boolean;
+  twoStep: boolean;
   lastLoginAt: IsoDateTime | null;
   createdAt: IsoDateTime;
 }
@@ -822,6 +946,8 @@ export interface UpdateAdminRequest {
   role?: AdminRole;
   active?: boolean;
   password?: string;
+  /** For an admin who lost their phone. */
+  resetTwoStep?: true;
 }
 
 export interface AdminOverview {
@@ -841,6 +967,11 @@ export interface AdminOverview {
     disputedBookings: number;
     settlementsReady: number;
     refundsNeedingReview: number;
+    kycToReview: number;
+    companiesToReview: number;
+    approvalsWaiting: number;
+    openChargebacks: number;
+    openRiskFlags: number;
   };
 }
 
@@ -870,6 +1001,8 @@ export interface AdminUserDetail extends AdminUserRow {
   driver: DriverVerification;
   vehicles: Vehicle[];
   bankAccount: BankAccount | null;
+  kyc: CustomerKyc;
+  wallet: Pick<Wallet, 'id' | 'balanceKobo' | 'creditKobo' | 'status'> | null;
   counts: { bookings: number; completedBookings: number; trips: number; completedTrips: number; tickets: number };
 }
 
@@ -934,6 +1067,7 @@ export interface AdminBooking {
   feeKobo: Kobo;
   totalKobo: Kobo;
   refundedKobo: Kobo;
+  fromWalletKobo: Kobo;
   payBefore: IsoDateTime | null;
   confirmedAt: IsoDateTime | null;
   checkedInAt: IsoDateTime | null;
@@ -976,12 +1110,15 @@ export interface AdminPayment extends Payment {
 
 export interface AdminPaymentDetail extends AdminPayment {
   refunds: Refund[];
+  /** A refund above `refundApprovalAboveKobo` that waits for a second admin. */
+  waitingApproval: Approval | null;
 }
 
 export interface Refund {
   id: Id;
   paymentId: Id;
   amountKobo: Kobo;
+  to: 'original' | 'wallet';
   status: RefundStatus;
   reason: string;
   createdAt: IsoDateTime;
@@ -992,6 +1129,8 @@ export interface AdminRefundRequest {
   /** Leave out to refund everything that is left. */
   amountKobo?: Kobo;
   reason: string;
+  /** Default "original". */
+  to?: 'original' | 'wallet';
 }
 
 /** For a refund in needs_review, after checking the gateway's own dashboard. */
@@ -1009,11 +1148,12 @@ export interface AdminSettlement extends Settlement {
 
 export interface LedgerEntry {
   id: Id;
-  type: 'payment' | 'refund' | 'payout';
-  /** Money in is positive, money out is negative. */
+  type: 'payment' | 'refund' | 'payout' | 'top_up' | 'chargeback';
+  /** Money in is positive, money out is negative. Wallet spending moves no money, so it is not here. */
   amountKobo: Kobo;
-  bookingId: Id;
-  bookingReference: string;
+  /** Null for a wallet top-up. */
+  bookingId: Id | null;
+  bookingReference: string | null;
   /** Payment, refund or payout reference. */
   reference: string;
   createdAt: IsoDateTime;
@@ -1026,8 +1166,15 @@ export interface Reconciliation {
   paymentsKobo: Kobo;
   refundsKobo: Kobo;
   payoutsKobo: Kobo;
-  /** Payments less refunds and payouts. */
+  topUpsKobo: Kobo;
+  chargebacksKobo: Kobo;
+  /** Payments and top-ups less refunds, payouts and lost chargebacks. */
   balanceKobo: Kobo;
+  /** What all wallets hold today; balance is owed to customers. */
+  walletBalanceKobo: Kobo;
+  walletCreditKobo: Kobo;
+  /** Wallets whose entries do not add up to what they hold. Should be empty. */
+  walletDifferences: { walletId: Id; entriesKobo: Kobo; walletKobo: Kobo }[];
   differences: { bookingId: Id; bookingReference: string; ledgerKobo: Kobo; expectedKobo: Kobo }[];
 }
 
@@ -1103,6 +1250,15 @@ export interface Settings {
   noShowGraceMinutes: number;
   /** After the driver completes, silence from the passenger for this long counts as confirmed. */
   completionTimeoutHours: number;
+  customerKycRequired: boolean;
+  /** Check a NIN with the provider as soon as it is submitted, when the person agreed. */
+  autoNinCheck: boolean;
+  /** Off until the licence question for holding customers' money is answered. */
+  walletTopUpsEnabled: boolean;
+  walletLimitKobo: Kobo;
+  walletLimitVerifiedKobo: Kobo;
+  /** A larger admin refund needs a second admin. */
+  refundApprovalAboveKobo: Kobo;
 }
 
 export interface AuditEntry {
@@ -1115,4 +1271,569 @@ export interface AuditEntry {
   detail: Record<string, unknown>;
   ip: string | null;
   createdAt: IsoDateTime;
+}
+
+// ───────────────────────────── Admin: KYC and identity checks ─────────────────────────────
+
+export type KycSubjectType = 'customer' | 'driver' | 'company';
+
+export type IdentityCheckType = 'nin' | 'driving_licence' | 'face_match' | 'cac' | 'bank_account';
+/** unavailable: the provider gave no answer. It is neither a pass nor a mismatch. */
+export type IdentityCheckStatus = 'passed' | 'mismatch' | 'not_found' | 'unavailable';
+
+export interface IdentityCheck {
+  id: Id;
+  type: IdentityCheckType;
+  status: IdentityCheckStatus;
+  /** "test" until a real provider is connected; its answers mean nothing. */
+  provider: string;
+  providerReference: string | null;
+  /** Only whether a field agrees; what the provider holds is never stored or shown. */
+  comparisons: { field: string; result: 'match' | 'partial' | 'mismatch' }[];
+  /** An admin's name, or "Automatic". */
+  runBy: string;
+  createdAt: IsoDateTime;
+}
+
+export interface KycCase {
+  /** "driver_<user id>", "customer_<user id>" or "company_<company id>". */
+  id: string;
+  subjectType: KycSubjectType;
+  subjectId: Id;
+  name: string;
+  phone: string;
+  status: VerificationStatus;
+  submittedAt: IsoDateTime;
+  assignedTo: Pick<Admin, 'id' | 'name'> | null;
+  /** The latest of each type. */
+  checks: IdentityCheck[];
+}
+
+export interface KycCaseDetail extends KycCase {
+  reason: string | null;
+  dateOfBirth: IsoDate | null;
+  identityType: IdentityType | null;
+  identityNumberMasked: string | null;
+  licenceNumber: string | null;
+  address: string | null;
+  /** RC number, for a company. */
+  rcNumber: string | null;
+  /** When the person agreed to checks. Always null for a company, whose registration is public. */
+  consentAt: IsoDateTime | null;
+  documents: { type: string; fileId: Id; expiresOn: IsoDate | null }[];
+  /** Other accounts that gave the same identity number. */
+  sameIdentity: AdminPerson[];
+  /** Which checks can be run on this case. */
+  availableChecks: IdentityCheckType[];
+  /** Every run, newest first. */
+  checkHistory: IdentityCheck[];
+}
+
+export interface RunCheckRequest {
+  type: IdentityCheckType;
+}
+
+export interface AssignRequest {
+  /** Null to unassign. */
+  adminId: Id | null;
+}
+
+// ───────────────────────────── Admin: companies, buses, terminals, schedules ─────────────────────────────
+
+/** Records only: no bus seat is sold yet. */
+export type CompanyDocumentType = 'cac_certificate' | 'tax_certificate' | 'operating_licence' | 'insurance' | 'other';
+
+export interface CompanyRequest {
+  name: string;
+  /** Corporate Affairs Commission number. */
+  rcNumber: string;
+  phone: string;
+  email: string;
+  cityId: string;
+  address: string;
+  contactName: string;
+  directors?: { name: string; phone?: string }[];
+  /** Upload with POST /admin/files first. Replaces the whole list. */
+  documents?: { type: CompanyDocumentType; fileId: Id; expiresOn?: IsoDate }[];
+}
+
+export interface Company {
+  id: Id;
+  name: string;
+  rcNumber: string;
+  status: VerificationStatus;
+  phone: string;
+  email: string;
+  city: City;
+  counts: { buses: number; drivers: number; terminals: number; schedules: number };
+  createdAt: IsoDateTime;
+}
+
+export interface CompanyDetail extends Company {
+  reason: string | null;
+  address: string;
+  contactName: string;
+  directors: { name: string; phone?: string }[];
+  documents: { type: CompanyDocumentType; fileId: Id; expiresOn: IsoDate | null }[];
+  kycCaseId: string;
+  drivers: AdminPerson[];
+}
+
+export type ServiceStatus = 'in_service' | 'maintenance' | 'retired';
+
+export interface BusRequest {
+  companyId: Id;
+  plateNumber: string;
+  make: string;
+  model: string;
+  year: number;
+  seats: number;
+  airConditioned: boolean;
+  insuranceExpiresOn: IsoDate;
+  roadworthinessExpiresOn: IsoDate;
+}
+
+export type UpdateBusRequest = Partial<Omit<BusRequest, 'companyId'>> & { service?: ServiceStatus };
+
+export interface Bus {
+  id: Id;
+  company: { id: Id; name: string };
+  plateNumber: string;
+  make: string;
+  model: string;
+  year: number;
+  seats: number;
+  airConditioned: boolean;
+  verification: VerificationStatus;
+  reason: string | null;
+  service: ServiceStatus;
+  insuranceExpiresOn: IsoDate;
+  roadworthinessExpiresOn: IsoDate;
+  createdAt: IsoDateTime;
+}
+
+export interface TerminalRequest {
+  name: string;
+  cityId: string;
+  address: string;
+  lat?: number;
+  lng?: number;
+  phone?: string;
+  /** HH:mm */
+  opensAt: string;
+  /** HH:mm */
+  closesAt: string;
+  companyIds: Id[];
+  active?: boolean;
+}
+
+export interface Terminal {
+  id: Id;
+  name: string;
+  city: City;
+  address: string;
+  lat: number | null;
+  lng: number | null;
+  phone: string | null;
+  opensAt: string;
+  closesAt: string;
+  active: boolean;
+  companies: { id: Id; name: string }[];
+  createdAt: IsoDateTime;
+}
+
+export interface ScheduleRequest {
+  companyId: Id;
+  fromTerminalId: Id;
+  toTerminalId: Id;
+  busId?: Id | null;
+  /** 1 Monday to 7 Sunday. */
+  days: number[];
+  /** HH:mm */
+  departsAt: string;
+  durationMinutes: number;
+  farePerSeatKobo: Kobo;
+  active?: boolean;
+}
+
+export interface Schedule {
+  id: Id;
+  company: { id: Id; name: string };
+  from: { id: Id; name: string; city: City };
+  to: { id: Id; name: string; city: City };
+  bus: { id: Id; plateNumber: string } | null;
+  days: number[];
+  departsAt: string;
+  durationMinutes: number;
+  farePerSeatKobo: Kobo;
+  active: boolean;
+  createdAt: IsoDateTime;
+}
+
+/** GET /admin/expiring?days: documents that expire within so many days, or already have. Soonest first. */
+export interface ExpiringDocument {
+  kind: 'driving_licence' | 'vehicle_insurance' | 'vehicle_roadworthiness' | 'bus_insurance' | 'bus_roadworthiness' | 'company_document';
+  expiresOn: IsoDate;
+  /** What to open: a user, vehicle, bus or company. */
+  targetType: 'user' | 'vehicle' | 'bus' | 'company';
+  targetId: Id;
+  /** For example "Musa Abdullahi" or "ABC123XY, Toyota Camry". */
+  name: string;
+}
+
+// ───────────────────────────── Admin: customers and drivers ─────────────────────────────
+
+export interface CustomerRow {
+  id: Id;
+  legalName: string;
+  phone: string;
+  email: string | null;
+  status: 'active' | 'suspended';
+  kycStatus: VerificationStatus;
+  isDriver: boolean;
+  /** Paid bookings. */
+  bookings: number;
+  /** Paid, less refunds. */
+  spentKobo: Kobo;
+  walletKobo: Kobo;
+  lastBookingAt: IsoDateTime | null;
+  createdAt: IsoDateTime;
+}
+
+export interface DriverRow {
+  id: Id;
+  legalName: string;
+  phone: string;
+  status: 'active' | 'suspended';
+  driverStatus: VerificationStatus;
+  rating: number | null;
+  reviewCount: number;
+  vehicles: number;
+  /** Null for a private driver. */
+  company: { id: Id; name: string } | null;
+  completedTrips: number;
+  cancelledTrips: number;
+  earnedKobo: Kobo;
+  licenceExpiresOn: IsoDate;
+  lastTripAt: IsoDateTime | null;
+  submittedAt: IsoDateTime;
+}
+
+export interface RecordNote {
+  id: Id;
+  adminName: string;
+  body: string;
+  createdAt: IsoDateTime;
+}
+
+// ───────────────────────────── Admin: tracking ─────────────────────────────
+
+export type TripAlert =
+  /** Past departure and not started. */
+  | 'late_start'
+  /** Past the estimated arrival and not completed. */
+  | 'overdue'
+  /** No location for 15 minutes while under way. */
+  | 'signal_lost'
+  | 'sos';
+
+export interface TrackedTrip {
+  tripId: Id;
+  route: string;
+  status: TripStatus;
+  driver: AdminPerson;
+  plateNumber: string;
+  vehicle: string;
+  departureAt: IsoDateTime;
+  estimatedArrivalAt: IsoDateTime;
+  startedAt: IsoDateTime | null;
+  origin: { name: string; lat: number; lng: number };
+  destination: { name: string; lat: number; lng: number };
+  passengersAboard: number;
+  passengersExpected: number;
+  lastLocation: { lat: number; lng: number; recordedAt: IsoDateTime } | null;
+  /** Straight-line progress from origin to destination, 0 to 100. Null without a location. */
+  progressPercent: number | null;
+  alerts: TripAlert[];
+  openSosTicketId: Id | null;
+}
+
+/** Oldest first. Kept for 30 days. */
+export type Trail = { lat: number; lng: number; recordedAt: IsoDateTime }[];
+
+/** One line of a booking's or a trip's story, oldest first. */
+export interface TimelineEntry {
+  at: IsoDateTime;
+  kind: 'offer' | 'booking' | 'payment' | 'refund' | 'payout' | 'trip' | 'ticket' | 'review';
+  title: string;
+  detail: string | null;
+}
+
+/** Socket.IO, namespace /admin-realtime, `auth: { token }` with an admin token. */
+export interface AdminRealtimeEvents {
+  'trip.location': TripLocation;
+  'trip.updated': { tripId: Id; status: TripStatus };
+  'booking.updated': { bookingId: Id; status: BookingStatus };
+  'ticket.created': { ticketId: Id; category: TicketCategory; priority: TicketPriority; subject: string };
+}
+
+// ───────────────────────────── Admin: wallets, approvals, promotions ─────────────────────────────
+
+/** One per user, made at first use. A user who also drives still has one; drivers' earnings are settlements. */
+export interface Wallet {
+  id: Id;
+  owner: AdminPerson;
+  balanceKobo: Kobo;
+  creditKobo: Kobo;
+  status: 'active' | 'frozen';
+  statusReason: string | null;
+  createdAt: IsoDateTime;
+}
+
+export interface WalletsSummary {
+  wallets: number;
+  frozen: number;
+  balanceKobo: Kobo;
+  creditKobo: Kobo;
+}
+
+/** Asks for a change; a second admin has to approve it. */
+export interface WalletChangeRequest {
+  bucket: 'balance' | 'credit';
+  /** Negative to take away. */
+  amountKobo: Kobo;
+  /** The customer sees this. */
+  note: string;
+  /** Credit only. */
+  expiresOn?: IsoDate;
+}
+
+export interface Approval {
+  id: Id;
+  type: 'wallet_change' | 'refund';
+  summary: string;
+  amountKobo: Kobo;
+  targetType: 'wallet' | 'payment';
+  targetId: Id;
+  reason: string;
+  status: 'waiting' | 'approved' | 'declined';
+  requestedBy: Pick<Admin, 'id' | 'name'>;
+  decidedBy: Pick<Admin, 'id' | 'name'> | null;
+  decisionNote: string | null;
+  createdAt: IsoDateTime;
+  decidedAt: IsoDateTime | null;
+}
+
+/** A code customers redeem once for wallet credit. */
+export interface PromotionRequest {
+  /** 4 to 20 letters and digits. */
+  code: string;
+  description: string;
+  creditKobo: Kobo;
+  /** How long the credit lasts after it is redeemed. */
+  creditValidDays: number;
+  startsAt: IsoDateTime;
+  endsAt: IsoDateTime;
+  /** Null for no limit. */
+  usageLimit: number | null;
+  /** Only for customers who have never paid for a booking. */
+  newCustomersOnly: boolean;
+}
+
+export type UpdatePromotionRequest = Partial<Pick<PromotionRequest, 'description' | 'endsAt' | 'usageLimit'>> & { active?: boolean };
+
+export interface Promotion extends PromotionRequest {
+  id: Id;
+  used: number;
+  active: boolean;
+  createdAt: IsoDateTime;
+}
+
+// ───────────────────────────── Admin: chargebacks and payments summary ─────────────────────────────
+
+export type ChargebackStatus = 'needs_response' | 'submitted' | 'won' | 'lost';
+
+/** Opened by the gateway. The answer itself is given in the gateway's dashboard; this keeps track. */
+export interface Chargeback {
+  id: Id;
+  paymentId: Id;
+  bookingId: Id;
+  bookingReference: string;
+  passenger: AdminPerson;
+  amountKobo: Kobo;
+  reason: string | null;
+  status: ChargebackStatus;
+  respondBy: IsoDateTime | null;
+  note: string | null;
+  createdAt: IsoDateTime;
+}
+
+export interface UpdateChargebackRequest {
+  /** "lost" takes the money out of the ledger. won and lost are final. */
+  status: Exclude<ChargebackStatus, 'needs_response'>;
+  note?: string;
+}
+
+/** GET /admin/payments/summary?from&to. Card payments, except where it says wallet. */
+export interface PaymentsSummary {
+  from: IsoDate;
+  to: IsoDate;
+  attempts: number;
+  successful: number;
+  failed: number;
+  successPercent: number | null;
+  collectedKobo: Kobo;
+  refundedKobo: Kobo;
+  paidOutKobo: Kobo;
+  topUpsKobo: Kobo;
+  /** Spent from wallets on bookings, less what was given back. */
+  walletBalanceSpentKobo: Kobo;
+  walletCreditSpentKobo: Kobo;
+  feesKobo: Kobo;
+  byDay: { date: IsoDate; collectedKobo: Kobo; refundedKobo: Kobo; paidOutKobo: Kobo }[];
+  failureReasons: { reason: string; count: number }[];
+}
+
+export interface ReleaseManyRequest {
+  /** At most 50. */
+  ids: Id[];
+}
+
+export interface ReleaseManyResponse {
+  results: { id: Id; settlement: AdminSettlement | null; error: string | null }[];
+}
+
+// ───────────────────────────── Admin: analytics, safety, administration ─────────────────────────────
+
+/** GET /admin/analytics/advanced?from&to */
+export interface AdvancedAnalytics {
+  from: IsoDate;
+  to: IsoDate;
+  /** The same length of time just before, to compare with. */
+  previous: { from: IsoDate; to: IsoDate };
+  headline: {
+    name: 'new_customers' | 'active_customers' | 'active_drivers' | 'paid_bookings' | 'collected' | 'fees';
+    /** Kobo for collected and fees. */
+    value: number;
+    previous: number;
+  }[];
+  /** Of negotiations opened in the period. */
+  funnel: { negotiations: number; accepted: number; paid: number; completed: number };
+  /** Seats sold out of seats offered, on trips that departed in the period. */
+  seatFillPercent: number | null;
+  /** How far below the listed fare negotiated fares end, on average. */
+  averageDiscountPercent: number | null;
+  /** Paid bookings by when they were paid, Nigerian time. weekday: 1 Monday to 7 Sunday. */
+  heatmap: { weekday: number; hour: number; bookings: number }[];
+  topCustomers: { customer: AdminPerson; bookings: number; spentKobo: Kobo }[];
+  topDrivers: { driver: AdminPerson; completedTrips: number; seatsSold: number; faresKobo: Kobo; rating: number | null }[];
+  /** Customers by the month they first paid, and how many paid again so many months later. */
+  retention: { month: string; customers: number; returned: number[] }[];
+  cancellations: { by: 'passenger' | 'driver' | 'admin' | 'system'; count: number }[];
+}
+
+export interface AdminReview {
+  id: Id;
+  bookingId: Id;
+  reviewer: AdminPerson;
+  reviewee: AdminPerson;
+  rating: number;
+  comment: string | null;
+  /** Hidden reviews do not show in the app and do not count in the rating. */
+  hidden: boolean;
+  hiddenReason: string | null;
+  createdAt: IsoDateTime;
+}
+
+export type RiskKind =
+  | 'shared_identity'
+  | 'shared_bank_account'
+  | 'identity_mismatch'
+  | 'many_cancellations'
+  | 'many_no_shows'
+  | 'failed_payments';
+
+/** Raised by a job every hour. A flag restricts nobody; a person decides. */
+export interface RiskFlag {
+  id: Id;
+  kind: RiskKind;
+  user: AdminPerson;
+  detail: string;
+  severity: TicketPriority;
+  status: 'open' | 'cleared' | 'confirmed';
+  decidedBy: Pick<Admin, 'id' | 'name'> | null;
+  decisionNote: string | null;
+  createdAt: IsoDateTime;
+}
+
+export interface AnnouncementRequest {
+  title: string;
+  body: string;
+  audience: 'everyone' | 'customers' | 'drivers';
+}
+
+export interface Announcement extends AnnouncementRequest {
+  id: Id;
+  sentBy: string;
+  recipients: number;
+  sentAt: IsoDateTime;
+}
+
+/** GET /admin/search?q, at least 2 characters. Only what the admin's role may open. */
+export interface SearchHit {
+  type: 'user' | 'booking' | 'trip' | 'vehicle' | 'company' | 'bus' | 'terminal' | 'ticket' | 'payment';
+  id: Id;
+  title: string;
+  detail: string;
+}
+
+export type ChangedRecord =
+  | 'user'
+  | 'driver'
+  | 'customer_kyc'
+  | 'vehicle'
+  | 'trip'
+  | 'booking'
+  | 'settlement'
+  | 'company'
+  | 'bus'
+  | 'terminal'
+  | 'schedule'
+  | 'promotion'
+  | 'admin'
+  | 'settings';
+
+/** Written by the database itself, so no change to these records can miss it. */
+export interface ChangeEntry {
+  id: Id;
+  recordType: ChangedRecord;
+  recordId: string;
+  kind: 'created' | 'updated' | 'deleted';
+  /** system: a background job or the payment gateway. */
+  actor: { type: 'admin' | 'user' | 'system'; id: Id | null; name: string };
+  /** Secrets and identity numbers show as "•••" on both sides. Empty for created and deleted. */
+  changes: { field: string; before: unknown; after: unknown }[];
+  createdAt: IsoDateTime;
+}
+
+export interface AdminSessionRow {
+  id: Id;
+  ip: string | null;
+  userAgent: string | null;
+  createdAt: IsoDateTime;
+  lastSeenAt: IsoDateTime;
+  current: boolean;
+}
+
+export interface TwoStepSetup {
+  /** For typing in by hand. */
+  secret: string;
+  /** Draw as a QR code. */
+  otpauthUrl: string;
+}
+
+/** GET /admin/roles: what each role may do, for showing on screen. */
+export interface RoleInfo {
+  role: AdminRole;
+  areas: { area: string; read: boolean; write: boolean }[];
 }

@@ -1,12 +1,12 @@
+import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
+import { useState } from 'react';
 import { dateTimeLabel, countdown, naira } from '@/lib/format';
-import { api, demo, useConfig } from '@/state/session';
+import { openCheckout } from '@/state/checkout';
+import { api, useConfig } from '@/state/session';
 import { useAction } from '@/state/useAction';
-import { Button, Card, Loading, LoadFailed, Notice, Screen, Txt } from '@/ui/kit';
+import { Button, Card, Checkbox, Line, Loading, LoadFailed, Notice, Screen, Txt } from '@/ui/kit';
 import { PriceLines, Problem, route, useBooking, useTimeLeft } from '@/ui/parts';
-
-const PAYMENT_RETURN = 'interride://payment';
 
 export default function Checkout() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -14,13 +14,14 @@ export default function Checkout() {
   const booking = useBooking(id);
   const config = useConfig();
   const left = useTimeLeft(booking.data?.payBefore ?? null);
+  const wallet = useQuery({ queryKey: ['wallet'], queryFn: api.wallet });
+  const [useWallet, setUseWallet] = useState(true);
+  const due = booking.data ? booking.data.totalKobo - booking.data.fromWalletKobo : 0;
+  const spendable = wallet.data?.status === 'active' ? wallet.data.balanceKobo + wallet.data.creditKobo : 0;
+  const fromWallet = useWallet ? Math.min(spendable, due) : 0;
   const pay = useAction(async () => {
-    const { payment, checkoutUrl } = await api.initializePayment({ bookingId: id });
-    const params = { reference: payment.reference };
-    if (demo) { router.push({ pathname: '/demo-checkout', params }); return; }
-    // However the browser closes, the next screen asks the server what happened.
-    await WebBrowser.openAuthSessionAsync(checkoutUrl, PAYMENT_RETURN);
-    router.navigate({ pathname: '/payment', params });
+    const { payment, checkoutUrl } = await api.initializePayment({ bookingId: id, useWallet: fromWallet > 0 });
+    await openCheckout(router, payment.reference, checkoutUrl);
   });
 
   if (booking.isPending) return <Loading />;
@@ -29,7 +30,7 @@ export default function Checkout() {
   const c = config.data?.cancellation;
   return (
     <Screen edges={['bottom']} footer={b.can.pay
-      ? <><Problem of={pay.error} /><Button title={`Pay ${naira(b.totalKobo)}`} busy={pay.isPending} onPress={() => pay.mutate()} /></>
+      ? <><Problem of={pay.error} /><Button title={due > fromWallet ? `Pay ${naira(due - fromWallet)}` : 'Pay from wallet'} busy={pay.isPending} disabled={wallet.isPending} onPress={() => pay.mutate()} /></>
       : <Button title="Open booking" onPress={() => router.replace({ pathname: '/booking/[id]', params: { id } })} />}>
       <Txt kind="title">{route(b.trip)}</Txt>
       {b.can.pay && b.payBefore ? (
@@ -41,7 +42,11 @@ export default function Checkout() {
         <Txt kind="small">From {b.trip.pickup.name}, {b.trip.origin.name}</Txt>
         <Txt kind="small">With {b.trip.driver.displayName}, {b.trip.vehicle.make} {b.trip.vehicle.model}</Txt>
       </Card>
-      <Card><PriceLines b={b} /></Card>
+      <Card>
+        <PriceLines b={b} />
+        {b.can.pay && spendable > 0 && due > 0 ? <Checkbox checked={useWallet} onChange={setUseWallet}>{`Use my wallet (${naira(spendable)})`}</Checkbox> : null}
+        {b.can.pay && b.fromWalletKobo + fromWallet > 0 ? <><Line label="From your wallet" value={naira(b.fromWalletKobo + fromWallet)} /><Line strong label="Left to pay by card" value={naira(due - fromWallet)} /></> : null}
+      </Card>
       {c ? (
         <Card>
           <Txt kind="label">If you cancel</Txt>

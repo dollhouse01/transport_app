@@ -14,7 +14,11 @@ const ME = 'me';
 const REPLY_AFTER_MS = 3000;
 const HOUR = 3600000;
 
-const city = (name: string, state: string): C.City => ({ id: name.toLowerCase().replace(/\s+/g, '-'), name, state });
+const city = (name: string, state: string, lat: number, lng: number): C.City => ({ id: name.toLowerCase().replace(/\s+/g, '-'), name, state, lat, lng });
+/** The one promotion code the demo knows. */
+export const DEMO_PROMO = 'WELCOME';
+const PROMO_KOBO = 200000;
+const WALLET_LIMIT_KOBO = 5000000;
 export const DEMO_CONFIG: C.PublicConfig = {
   currency: 'NGN',
   fee: { type: 'fixed', amountKobo: 50000 },
@@ -23,24 +27,29 @@ export const DEMO_CONFIG: C.PublicConfig = {
   offerExpiryMinutes: 120,
   paymentWindowMinutes: 15,
   noShowGraceMinutes: 30,
+  customerKycRequired: false,
+  walletTopUpsEnabled: true,
   cancellation: { fullRefundHoursBefore: 24, lateRefundPercent: 50, feeRefundable: false },
   termsVersion: 'demo',
   cities: [
-    city('Abuja', 'FCT'), city('Benin City', 'Edo'), city('Enugu', 'Enugu'), city('Ibadan', 'Oyo'), city('Jos', 'Plateau'), city('Kaduna', 'Kaduna'),
-    city('Kano', 'Kano'), city('Lagos', 'Lagos'), city('Lokoja', 'Kogi'), city('Makurdi', 'Benue'), city('Owerri', 'Imo'), city('Port Harcourt', 'Rivers'),
+    city('Abuja', 'FCT', 9.06, 7.49), city('Benin City', 'Edo', 6.34, 5.62), city('Enugu', 'Enugu', 6.45, 7.5), city('Ibadan', 'Oyo', 7.38, 3.93), city('Jos', 'Plateau', 9.92, 8.89), city('Kaduna', 'Kaduna', 10.52, 7.44),
+    city('Kano', 'Kano', 12.0, 8.52), city('Lagos', 'Lagos', 6.52, 3.38), city('Lokoja', 'Kogi', 7.8, 6.74), city('Makurdi', 'Benue', 7.73, 8.54), city('Owerri', 'Imo', 5.48, 7.03), city('Port Harcourt', 'Rivers', 4.82, 7.03),
   ],
 };
 const cityById = (id: string) => DEMO_CONFIG.cities.find((c) => c.id === id) ?? fail('VALIDATION_FAILED', 'Choose a city from the list.');
 
 type StoredTrip = C.Trip & { plateNumber: string };
 type StoredNegotiation = Pick<C.Negotiation, 'id' | 'status' | 'passenger' | 'seats' | 'turn' | 'offers' | 'bookingId' | 'createdAt'> & { tripId: string; expiresAt: string };
-type StoredBooking = Omit<C.Booking, 'trip' | 'can' | 'myRole' | 'plateNumber' | 'boardingCode'> & { tripId: string; code: string; reviewed: boolean };
+type StoredBooking = Omit<C.Booking, 'trip' | 'can' | 'myRole' | 'plateNumber' | 'boardingCode'> & { tripId: string; code: string; reviewed: boolean; fromCreditKobo: number };
 
 interface State {
   seq: number;
   account: (C.Me & { password: string }) | null;
   signedIn: boolean;
   verification: C.DriverVerification;
+  kyc: C.CustomerKyc;
+  wallet: { balanceKobo: number; creditKobo: number; entries: C.WalletEntry[]; codes: string[] };
+  topUps: C.TopUp[];
   vehicles: C.Vehicle[];
   bank: C.BankAccount | null;
   trips: StoredTrip[];
@@ -57,8 +66,10 @@ const EMPTY: State = {
   seq: 0, account: null, signedIn: false, bank: null,
   verification: {
     status: 'not_submitted', reason: null, dateOfBirth: null, identityType: null, identityNumberMasked: null, licenceNumber: null, licenceExpiresOn: null,
-    identityFileId: null, licenceFileId: null, selfieFileId: null, submittedAt: null, reviewedAt: null,
+    identityFileId: null, licenceFileId: null, selfieFileId: null, submittedAt: null, reviewedAt: null, identityCheckConsentAt: null,
   },
+  kyc: { status: 'not_submitted', reason: null, dateOfBirth: null, identityType: null, identityNumberMasked: null, address: null, submittedAt: null, reviewedAt: null },
+  wallet: { balanceKobo: 0, creditKobo: 0, entries: [], codes: [] }, topUps: [],
   vehicles: [], trips: [], negotiations: [], bookings: [], payments: [], messages: [], notices: [], tickets: [], locations: {},
 };
 
@@ -88,6 +99,7 @@ const AMAKA: C.PublicUser = { id: 'demo_amaka', displayName: 'Amaka O.', photoFi
 
 function fail(code: C.ErrorCode, message: string): never { throw new AppError(code, message); }
 const page = <T>(items: T[]): C.Page<T> => ({ items, total: items.length, page: 1, pageSize: 50 });
+const masked = (n: string) => n.slice(-4).padStart(n.length, '•');
 const wholeNaira = (kobo: number) => Math.round(kobo / 10000) * 10000;
 
 export class DemoBackend implements InterRideApi {
@@ -108,7 +120,8 @@ export class DemoBackend implements InterRideApi {
     if (this.opts.latencyMs) await new Promise((r) => setTimeout(r, this.opts.latencyMs));
     if (!this.s) {
       const saved = await this.opts.load?.();
-      this.s ??= JSON.parse(saved ?? JSON.stringify(EMPTY)) as State;
+      // Over an empty state, because an older version of the app may have saved fewer kinds of record.
+      this.s ??= { ...JSON.parse(JSON.stringify(EMPTY)), ...JSON.parse(saved ?? '{}') } as State;
     }
     this.seedTrips();
     this.tick();
@@ -160,6 +173,7 @@ export class DemoBackend implements InterRideApi {
         b.status = 'expired';
         b.payBefore = null;
         this.releaseSeats(b);
+        this.releaseWallet(b);
         this.notify('booking_expired', 'Seat hold ended', 'Payment was not completed in time, so the seat was released.', { bookingId: b.id });
       }
       if (b.passenger.id !== ME && b.status === 'awaiting_payment' && now - Date.parse(b.createdAt) >= REPLY_AFTER_MS) this.confirmPaid(b);
@@ -223,7 +237,7 @@ export class DemoBackend implements InterRideApi {
     };
   }
   private bookingView(b: StoredBooking): C.Booking {
-    const { tripId, code, reviewed, ...rest } = b;
+    const { tripId, code, reviewed, fromCreditKobo: _, ...rest } = b;
     const trip = this.findTrip(tripId);
     const mine = b.passenger.id === ME;
     const driving = trip.driver.id === ME;
@@ -258,7 +272,7 @@ export class DemoBackend implements InterRideApi {
     const id = this.id('bk');
     const b: StoredBooking = {
       id, reference: `IR-DEMO${String(this.st.seq).padStart(4, '0')}`, status: 'awaiting_payment', tripId: t.id, passenger, negotiationId, seats,
-      farePerSeatKobo: fare, fareTotalKobo: fare * seats, feeKobo, totalKobo: fare * seats + feeKobo, refundedKobo: 0,
+      farePerSeatKobo: fare, fareTotalKobo: fare * seats, feeKobo, totalKobo: fare * seats + feeKobo, refundedKobo: 0, fromWalletKobo: 0, fromCreditKobo: 0,
       payBefore: this.iso(DEMO_CONFIG.paymentWindowMinutes * 60000), code: String(1000 + ((this.st.seq * 2741) % 9000)), confirmedAt: null, checkedInAt: null,
       driverCompletedAt: null, passengerConfirmedAt: null, completedAt: null, cancelledAt: null, cancelReason: null, reviewed: false, createdAt: this.iso(),
     };
@@ -320,7 +334,7 @@ export class DemoBackend implements InterRideApi {
 
   private user(): C.Me {
     const { password: _, ...me } = this.st.account!;
-    return { ...me, driverStatus: this.st.verification.status };
+    return { ...me, driverStatus: this.st.verification.status, kycStatus: this.st.verification.status === 'approved' ? 'approved' : this.st.kyc.status };
   }
   private publicMe(): C.PublicUser {
     const [first, ...others] = this.st.account!.legalName.trim().split(/\s+/);
@@ -346,7 +360,7 @@ export class DemoBackend implements InterRideApi {
     this.s = JSON.parse(JSON.stringify(EMPTY)) as State;
     this.st.account = {
       id: ME, legalName: input.legalName, phone, phoneVerified: false, email: input.email ?? null, photoFileId: null, emergencyContact: null,
-      status: 'active', driverStatus: 'not_submitted', createdAt: this.iso(), password: input.password,
+      status: 'active', driverStatus: 'not_submitted', kycStatus: 'not_submitted', createdAt: this.iso(), password: input.password,
     };
     return this.otp(phone);
   });
@@ -392,12 +406,65 @@ export class DemoBackend implements InterRideApi {
   }
   tickets = () => this.authed(() => page(this.st.tickets));
 
+  // ---- identity check and wallet ----
+
+  kyc = () => this.authed(() => this.st.kyc);
+  submitKyc: InterRideApi['submitKyc'] = ({ dateOfBirth, identityType, identityNumber, address, identityCheckConsent }) => this.authed(() => {
+    if (!identityCheckConsent) fail('CONSENT_REQUIRED', 'Agree to the check to continue.');
+    this.st.kyc = { status: 'pending', reason: null, dateOfBirth, identityType, identityNumberMasked: masked(identityNumber), address, submittedAt: this.iso(), reviewedAt: null };
+    return this.st.kyc;
+  });
+  private walletView = (): C.MyWallet => {
+    const { balanceKobo, creditKobo, entries } = this.st.wallet;
+    return { balanceKobo, creditKobo, status: 'active', limitKobo: WALLET_LIMIT_KOBO, entries: page(entries) };
+  };
+  private walletEntry(type: C.WalletEntryType, bucket: 'balance' | 'credit', amountKobo: number, more: Partial<C.WalletEntry> = {}) {
+    if (!amountKobo) return;
+    const w = this.st.wallet;
+    const key = bucket === 'balance' ? 'balanceKobo' : 'creditKobo';
+    w[key] += amountKobo;
+    w.entries.unshift({ id: this.id('we'), type, bucket, amountKobo, balanceAfterKobo: w[key], bookingId: null, note: null, expiresOn: null, createdAt: this.iso(), ...more });
+  }
+  /** Sets the wallet's part of a booking aside: credit first, then balance. */
+  private spendWallet(b: StoredBooking) {
+    const { balanceKobo, creditKobo } = this.st.wallet;
+    const credit = Math.min(creditKobo, b.totalKobo - b.fromWalletKobo);
+    const balance = Math.min(balanceKobo, b.totalKobo - b.fromWalletKobo - credit);
+    this.walletEntry('booking_payment', 'credit', -credit, { bookingId: b.id });
+    this.walletEntry('booking_payment', 'balance', -balance, { bookingId: b.id });
+    b.fromWalletKobo += credit + balance;
+    b.fromCreditKobo += credit;
+  }
+  /** Gives the wallet's part back when the booking ends without being paid. */
+  private releaseWallet(b: StoredBooking) {
+    if (!b.fromWalletKobo) return;
+    this.walletEntry('booking_released', 'balance', b.fromWalletKobo - b.fromCreditKobo, { bookingId: b.id });
+    this.walletEntry('booking_released', 'credit', b.fromCreditKobo, { bookingId: b.id });
+    b.fromWalletKobo = b.fromCreditKobo = 0;
+  }
+  wallet = () => this.authed(this.walletView);
+  redeem: InterRideApi['redeem'] = (code) => this.authed(() => {
+    if (code.trim().toUpperCase() !== DEMO_PROMO) fail('PROMO_INVALID', 'That code is not valid.');
+    if (this.st.wallet.codes.includes(DEMO_PROMO)) fail('PROMO_INVALID', 'You have already used this code.');
+    this.st.wallet.codes.push(DEMO_PROMO);
+    this.walletEntry('promo_credit', 'credit', PROMO_KOBO, { note: 'Welcome to InterRide', expiresOn: addDays(watDate(new Date(this.now())), 90) });
+    return this.walletView();
+  });
+  startTopUp: InterRideApi['startTopUp'] = (amountKobo) => this.authed(() => {
+    if (this.st.wallet.balanceKobo + amountKobo > WALLET_LIMIT_KOBO) fail('WALLET_LIMIT', 'That would take your wallet over its limit.');
+    const topUp: C.TopUp = { reference: `DEMO-TOPUP-${++this.st.seq}`, amountKobo, status: 'pending', createdAt: this.iso() };
+    this.st.topUps.push(topUp);
+    return { topUp, checkoutUrl: 'demo:checkout' };
+  });
+  topUp: InterRideApi['topUp'] = (reference) => this.authed(() => this.st.topUps.find((x) => x.reference === reference) ?? fail('NOT_FOUND', 'Payment not found.'));
+
   // ---- driver set-up ----
 
   driverVerification = () => this.authed(() => this.st.verification);
-  submitDriverVerification: InterRideApi['submitDriverVerification'] = ({ identityNumber, ...rest }) => this.authed(() => {
+  submitDriverVerification: InterRideApi['submitDriverVerification'] = ({ identityNumber, identityCheckConsent, ...rest }) => this.authed(() => {
     this.st.verification = {
-      ...rest, status: 'pending', reason: null, identityNumberMasked: identityNumber.slice(-4).padStart(identityNumber.length, '•'), submittedAt: this.iso(), reviewedAt: null,
+      ...rest, status: 'pending', reason: null, identityNumberMasked: masked(identityNumber), submittedAt: this.iso(), reviewedAt: null,
+      identityCheckConsentAt: identityCheckConsent ? this.iso() : null,
     };
     return this.st.verification;
   });
@@ -591,11 +658,21 @@ export class DemoBackend implements InterRideApi {
         : `Less than ${hours} hours before departure: ${lateRefundPercent}% of the fare is refunded, without the booking fee.`,
     };
   }
-  cancelBooking: InterRideApi['cancelBooking'] = (id, reason) => this.authed(() => {
+  cancelBooking: InterRideApi['cancelBooking'] = (id, { reason, refundTo }) => this.authed(() => {
     const b = this.findBooking(id);
     if (!this.bookingView(b).can.cancel) fail('INVALID_STATE', 'This booking can no longer be cancelled.');
     this.releaseSeats(b);
+    const { refundKobo } = this.refundFor(b);
     Object.assign(b, { status: b.confirmedAt ? 'refund_pending' : 'cancelled', payBefore: null, cancelledAt: this.iso(), cancelReason: reason });
+    if (!b.confirmedAt) this.releaseWallet(b);
+    else {
+      // The card's part goes back first, the wallet's part last, and gift credit after the person's own money.
+      const card = Math.min(refundKobo, b.totalKobo - b.fromWalletKobo);
+      const own = Math.min(refundKobo - card, b.fromWalletKobo - b.fromCreditKobo);
+      this.walletEntry('refund', 'balance', own + (refundTo === 'wallet' ? card : 0), { bookingId: id });
+      this.walletEntry('refund', 'credit', refundKobo - card - own, { bookingId: id });
+      if (refundTo === 'wallet' || card === 0) Object.assign(b, { status: 'refunded', refundedKobo: refundKobo });
+    }
     return this.bookingView(b);
   });
   checkIn: InterRideApi['checkIn'] = (id, code) => this.authed(() => {
@@ -649,15 +726,21 @@ export class DemoBackend implements InterRideApi {
     return { id: this.id('rev'), bookingId: id, reviewer: this.publicMe(), rating, comment: comment ?? null, createdAt: this.iso() };
   });
 
-  initializePayment: InterRideApi['initializePayment'] = ({ bookingId }) => this.authed(() => {
+  initializePayment: InterRideApi['initializePayment'] = ({ bookingId, useWallet }) => this.authed(() => {
     const b = this.findBooking(bookingId);
     if (!this.bookingView(b).can.pay) fail('PAYMENT_WINDOW_CLOSED', 'This booking is no longer waiting for payment.');
+    if (useWallet) this.spendWallet(b);
+    const cardKobo = b.totalKobo - b.fromWalletKobo;
     const payment: C.Payment = {
-      id: this.id('pay'), reference: `DEMO-${this.st.seq}`, bookingId, gateway: 'sandbox', amountKobo: b.totalKobo, currency: 'NGN', status: 'pending',
+      id: this.id('pay'), reference: `DEMO-${this.st.seq}`, bookingId, gateway: cardKobo ? 'sandbox' : 'wallet', amountKobo: cardKobo || b.totalKobo, currency: 'NGN', status: 'pending',
       refundedKobo: 0, failureReason: null, paidAt: null, createdAt: this.iso(),
     };
     this.st.payments.push(payment);
-    return { payment, checkoutUrl: 'demo:checkout' };
+    if (!cardKobo) {
+      Object.assign(payment, { status: 'successful', paidAt: this.iso() });
+      this.confirmPaid(b);
+    }
+    return { payment, checkoutUrl: cardKobo ? 'demo:checkout' : '' };
   });
   payment: InterRideApi['payment'] = (reference) => this.authed(() => this.st.payments.find((x) => x.reference === reference) ?? fail('NOT_FOUND', 'Payment not found.'));
 
@@ -667,7 +750,16 @@ export class DemoBackend implements InterRideApi {
     if (this.st.verification.status === 'pending') Object.assign(this.st.verification, { status: 'approved', reviewedAt: this.iso() });
     this.st.vehicles.forEach((v) => { v.status = 'approved'; });
   });
+  demoApproveKyc = () => this.authed(() => {
+    Object.assign(this.st.kyc, { status: 'approved', reviewedAt: this.iso() });
+    this.notify('kyc_status_changed', 'Identity confirmed', 'Your identity check is complete.');
+  });
   demoSettlePayment = (reference: string, ok: boolean) => this.authed(() => {
+    const top = this.st.topUps.find((x) => x.reference === reference);
+    if (top?.status === 'pending') {
+      top.status = ok ? 'successful' : 'failed';
+      if (ok) this.walletEntry('top_up', 'balance', top.amountKobo);
+    }
     const p = this.st.payments.find((x) => x.reference === reference);
     if (!p || p.status !== 'pending') return;
     const b = this.findBooking(p.bookingId);

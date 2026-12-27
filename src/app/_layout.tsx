@@ -58,6 +58,8 @@ function Navigation() {
           <Stack.Screen name="driver/earnings" options={{ title: 'Earnings' }} />
           <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
           <Stack.Screen name="profile" options={{ title: 'Your details' }} />
+          <Stack.Screen name="identity" options={{ title: 'Identity check' }} />
+          <Stack.Screen name="wallet" options={{ title: 'Wallet' }} />
           <Stack.Screen name="support" options={{ title: 'Help and reports' }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn} redirectTo="/">
