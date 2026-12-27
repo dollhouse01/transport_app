@@ -1,0 +1,74 @@
+{
+  "expo": {
+    "name": "Ride2Geda",
+    "slug": "ride2geda",
+    "scheme": "ride2geda",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#F5F7EF",
+    "android": {
+      "package": "com.ride2geda.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#BFE925",
+        "foregroundImage": "./assets/adaptive.png",
+        "monochromeImage": "./assets/adaptive.png"
+      },
+      "softwareKeyboardLayoutMode": "resize",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.VIBRATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.ride2geda.app",
+      "supportsTablet": false
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      "expo-web-browser",
+      "expo-system-ui",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 160,
+          "backgroundColor": "#BFE925"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Ride2Geda uses the camera for your face check, ID, licence, vehicle papers and profile photo.",
+          "photosPermission": "Ride2Geda lets you choose photos of your ID, vehicle papers and profile.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Ride2Geda shares your position with your passengers during a journey you are driving, and with our safety team if you raise an SOS."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0B5D46"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
