@@ -31,6 +31,7 @@ export const DEMO_CONFIG: C.PublicConfig = {
   noShowGraceMinutes: 30,
   customerKycRequired: false,
   livenessRequired: true,
+  webLiveness: 'passengers',
   walletTopUpsEnabled: true,
   cancellation: { fullRefundHoursBefore: 24, lateRefundPercent: 50, feeRefundable: false },
   local: {

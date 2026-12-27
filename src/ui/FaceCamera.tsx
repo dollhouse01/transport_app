@@ -67,7 +67,7 @@ function Watching({ step, onPhoto }: FaceCameraProps) {
   const busy = useRef(false);
   const held = useRef(0);
   const notBefore = useRef(0);
-  const restPitch = useRef(0);
+  const rest = useRef({ yaw: 0, pitch: 0 });
   const open = useRef(true);
 
   useEffect(() => {
@@ -110,7 +110,7 @@ function Watching({ step, onPhoto }: FaceCameraProps) {
   /** The movement may be over by the time the photo is taken. */
   const showsStep = (uri: string) => {
     try {
-      return judge(step, detector.stills.detectFaces({ uri }).map(read), restPitch.current, true).ok;
+      return judge(step, detector.stills.detectFaces({ uri }).map(read), rest.current, true).ok;
     } catch {
       return true;
     }
@@ -119,11 +119,11 @@ function Watching({ step, onPhoto }: FaceCameraProps) {
   useEffect(() => {
     detector.listen((faces) => {
       if (busy.current || Date.now() < notBefore.current) return;
-      const seen = judge(step, faces, restPitch.current);
+      const seen = judge(step, faces, rest.current);
       setHint(seen.hint);
       held.current = seen.ok ? held.current + 1 : 0;
       if (held.current < HOLD_READINGS) return;
-      if (step === 'look_straight') restPitch.current = faces[0].pitch;
+      if (step === 'look_straight') rest.current = faces[0];
       void take(false);
     });
     return () => detector.listen(() => {});

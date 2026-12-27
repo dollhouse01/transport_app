@@ -181,9 +181,14 @@ export interface PublicConfig extends TripRules {
   customerKycRequired: boolean;
   /** A selfie for KYC or driver verification must come from a liveness check. */
   livenessRequired: boolean;
+  /** Who may do the liveness check on the website. A driver's counts only with "everyone". */
+  webLiveness: WebLiveness;
   walletTopUpsEnabled: boolean;
   cities: City[];
 }
+
+/** A computer can feed a recording to a browser, so a check on the website is worth less than one in the app. */
+export type WebLiveness = 'nobody' | 'passengers' | 'everyone';
 
 /** Charged once per booking, on top of the fare. */
 export type FeeRule = { type: 'fixed'; amountKobo: Kobo } | { type: 'percent'; percent: number };
@@ -321,16 +326,17 @@ export interface FileRef {
 export type LivenessStep = 'look_straight' | 'turn_left' | 'turn_right' | 'blink' | 'smile' | 'nod';
 
 /**
- * waiting: send the photos before `expiresAt`. checking: they are with the provider. unavailable: the provider gave no
- * answer; the person may go on, and an admin looks at the photos.
+ * waiting: send the photos before `expiresAt`. checking: they are being checked. unavailable: there is no
+ * clear answer; the person may go on, and an admin looks at the photos.
  */
 export type LivenessStatus = 'waiting' | 'checking' | 'passed' | 'failed' | 'unavailable' | 'expired';
 
-export type LivenessFailure = 'not_live' | 'steps_not_followed' | 'no_face' | 'several_faces' | 'bad_photo';
+/** bad_photo: too dark, blurred or small. different_people: not the same face in every photo. */
+export type LivenessFailure = 'not_live' | 'steps_not_followed' | 'no_face' | 'several_faces' | 'bad_photo' | 'different_people';
 
 /** POST /liveness-checks */
 export interface StartLivenessRequest {
-  /** Must be true: the person agrees to photos of their face being taken, checked by a provider and compared with their ID. */
+  /** Must be true: the person agrees to Ride2Geda taking photos of their face, checking that they show a live person, and comparing them with their ID. */
   faceCheckConsent: true;
 }
 
@@ -1327,6 +1333,7 @@ export interface Settings {
   customerKycRequired: boolean;
   /** Refuse a selfie that did not come from a liveness check, for passengers and drivers. */
   livenessRequired: boolean;
+  webLiveness: WebLiveness;
   /** Check a NIN with the provider as soon as it is submitted, when the person agreed. */
   autoNinCheck: boolean;
   /** Off until the licence question for holding customers' money is answered. */
@@ -1353,11 +1360,11 @@ export interface AuditEntry {
 
 export type KycSubjectType = 'customer' | 'driver' | 'company';
 
-/** face_match compares the selfie with the photo held for the NIN, or with the photo on the ID when there is no NIN. */
-export type IdentityCheckType = 'nin' | 'driving_licence' | 'face_match' | 'cac' | 'bank_account' | 'liveness';
+/** face_match compares the selfie with the photo held for the NIN, id_photo with the photo on the ID the person sent. */
+export type IdentityCheckType = 'nin' | 'driving_licence' | 'face_match' | 'id_photo' | 'cac' | 'bank_account' | 'liveness';
 /** A liveness check needs the person in front of their own camera, so an admin cannot run it. */
 export type RunnableCheckType = Exclude<IdentityCheckType, 'liveness'>;
-/** unavailable: the provider gave no answer. It is neither a pass nor a mismatch. */
+/** unavailable: there is no clear answer. It is neither a pass nor a mismatch. */
 export type IdentityCheckStatus = 'passed' | 'mismatch' | 'not_found' | 'unavailable';
 
 export interface IdentityCheck {
@@ -1410,10 +1417,17 @@ export interface KycCaseDetail extends KycCase {
   liveness: LivenessReview | null;
 }
 
+/** Why our own check left it to a person. */
+export type LivenessDoubt = 'movement_unclear' | 'maybe_different_people' | 'maybe_print_or_screen';
+
 export interface LivenessReview {
   id: Id;
   status: 'passed' | 'unavailable';
-  /** "test" until a real provider is connected; its answers mean nothing. */
+  /** Empty when it passed, and when the check could not run. */
+  doubts: LivenessDoubt[];
+  /** A check on the website is easier to fool, so look closer. */
+  source: 'app' | 'web';
+  /** "ride2geda" is our own check. "test" means nothing. */
   provider: string;
   providerReference: string | null;
   takenAt: IsoDateTime;

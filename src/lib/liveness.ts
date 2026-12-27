@@ -15,6 +15,7 @@ const FAILURES: Record<LivenessFailure, string> = {
   steps_not_followed: "The photos didn't match the movements. Follow each one and hold it until the phone vibrates.",
   no_face: "We couldn't see your face clearly. Face a light, and take off your cap or sunglasses.",
   several_faces: 'More than one face was in view. Try again where you are alone.',
+  different_people: 'The photos looked like different people. The same person must do every movement.',
   bad_photo: 'The photos were too dark or blurred. Try again in better light and hold the phone still.',
 };
 
@@ -39,10 +40,10 @@ export interface Face {
 
 /**
  * Whether the person is doing the step. It only decides when to take the photo, never whether the check passes: that is the
- * server's answer. `restPitch` is how they held their head while looking straight. `loose` is for a photo already taken, which may
- * catch the end of a movement.
+ * server's answer. It asks for a little more than the server needs, because the two measure angles differently. `rest` is how the
+ * person held their head while looking straight. `loose` is for a photo already taken, which may catch the end of a movement.
  */
-export function judge(step: LivenessStep, faces: Face[], restPitch = 0, loose = false): { ok: boolean; hint: string | null } {
+export function judge(step: LivenessStep, faces: Face[], rest: Pick<Face, 'yaw' | 'pitch'> = { yaw: 0, pitch: 0 }, loose = false): { ok: boolean; hint: string | null } {
   const no = (hint: string | null = null) => ({ ok: false, hint });
   if (!faces.length) return no('Put your face inside the oval.');
   if (faces.length > 1) return no('Only your face should be in view.');
@@ -53,21 +54,23 @@ export function judge(step: LivenessStep, faces: Face[], restPitch = 0, loose = 
   const eyes = f.leftEyeOpen === undefined || f.rightEyeOpen === undefined ? null : [f.leftEyeOpen, f.rightEyeOpen];
   switch (step) {
     case 'look_straight':
-      if (!facing || Math.abs(f.pitch) > 18) return no('Look straight at the phone.');
-      return eyes && Math.min(...eyes) < 0.4 ? no('Open your eyes.') : { ok: true, hint: null };
+      if (Math.abs(f.yaw) > 10 || Math.abs(f.pitch) > 15) return no('Look straight at the phone.');
+      if (eyes && Math.min(...eyes) < 0.5) return no('Open your eyes.');
+      return (f.smiling ?? 0) > 0.4 ? no("Relax your face. Don't smile yet.") : { ok: true, hint: null };
     case 'turn_left':
     case 'turn_right': {
-      const turned = step === 'turn_left' ? f.yaw : -f.yaw;
-      return turned >= (loose ? 16 : 22) ? { ok: true, hint: null } : no(turned <= -15 ? 'Turn the other way.' : turned > 8 ? 'A little more.' : null);
+      const turned = (f.yaw - rest.yaw) * (step === 'turn_left' ? 1 : -1);
+      if (turned > 45) return no('Not so far. Turn back a little.');
+      return turned >= (loose ? 20 : 25) ? { ok: true, hint: null } : no(turned <= -15 ? 'Turn the other way.' : turned > 8 ? 'A little more.' : null);
     }
     case 'blink':
       if (!facing) return no('Face the phone.');
-      return { ok: !!eyes && Math.max(...eyes) < (loose ? 0.45 : 0.25), hint: null };
+      return { ok: !!eyes && Math.max(...eyes) < (loose ? 0.35 : 0.2), hint: null };
     case 'smile':
       return { ok: (f.smiling ?? 0) >= (loose ? 0.55 : 0.75), hint: null };
     case 'nod': {
-      const lowered = restPitch - f.pitch;
-      return lowered >= (loose ? 8 : 12) ? { ok: true, hint: null } : no(lowered > 5 ? 'A little lower.' : null);
+      const lowered = rest.pitch - f.pitch;
+      return lowered >= (loose ? 11 : 15) ? { ok: true, hint: null } : no(lowered > 5 ? 'A little lower.' : null);
     }
   }
 }
