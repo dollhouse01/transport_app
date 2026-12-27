@@ -29,6 +29,7 @@ export const DEMO_CONFIG: C.PublicConfig = {
   paymentWindowMinutes: 15,
   noShowGraceMinutes: 30,
   customerKycRequired: false,
+  livenessRequired: true,
   walletTopUpsEnabled: true,
   cancellation: { fullRefundHoursBefore: 24, lateRefundPercent: 50, feeRefundable: false },
   termsVersion: 'demo',
@@ -49,6 +50,7 @@ interface State {
   signedIn: boolean;
   verification: C.DriverVerification;
   kyc: C.CustomerKyc;
+  liveness: C.LivenessCheck[];
   wallet: { balanceKobo: number; creditKobo: number; entries: C.WalletEntry[]; codes: string[] };
   topUps: C.TopUp[];
   vehicles: C.Vehicle[];
@@ -70,7 +72,7 @@ const EMPTY: State = {
     identityFileId: null, licenceFileId: null, selfieFileId: null, submittedAt: null, reviewedAt: null, identityCheckConsentAt: null,
   },
   kyc: { status: 'not_submitted', reason: null, dateOfBirth: null, identityType: null, identityNumberMasked: null, address: null, submittedAt: null, reviewedAt: null },
-  wallet: { balanceKobo: 0, creditKobo: 0, entries: [], codes: [] }, topUps: [],
+  liveness: [], wallet: { balanceKobo: 0, creditKobo: 0, entries: [], codes: [] }, topUps: [],
   vehicles: [], trips: [], negotiations: [], bookings: [], payments: [], messages: [], notices: [], tickets: [], locations: {},
 };
 
@@ -408,6 +410,34 @@ export class DemoBackend implements InterRideApi {
   tickets = () => this.authed(() => page(this.st.tickets));
 
   // ---- identity check and wallet ----
+
+  private triesLeft = () => 5 - this.st.liveness.filter((c) => c.status === 'failed' && Date.parse(c.expiresAt) > this.now() - 24 * 3600000).length;
+  startLiveness = () => this.authed(() => {
+    if (this.triesLeft() <= 0) fail('LIVENESS_LIMIT', 'You have used all your tries for now. Try again in 24 hours.');
+    const moves: C.LivenessStep[] = ['turn_left', 'turn_right', 'blink', 'smile', 'nod'];
+    while (moves.length > 3) moves.splice(Math.floor(Math.random() * moves.length), 1);
+    const c: C.LivenessCheck = {
+      id: this.id('lv'), status: 'waiting', steps: ['look_straight', ...moves.sort(() => Math.random() - 0.5)], expiresAt: this.iso(5 * 60000),
+      failure: null, selfieFileId: null, triesLeft: this.triesLeft(), test: true,
+    };
+    this.st.liveness.push(c);
+    return c;
+  });
+  private findCheck(id: string) { return this.st.liveness.find((c) => c.id === id) ?? fail('NOT_FOUND', 'Start the face check again.'); }
+  /** Answers like the server's test provider: it can't see a face, and fails or gives no answer only for certain phone numbers. */
+  sendLiveness: InterRideApi['sendLiveness'] = (id, photos) => this.authed(() => {
+    const c = this.findCheck(id);
+    if (c.status !== 'waiting') return c;
+    if (Date.parse(c.expiresAt) < this.now()) { c.status = 'expired'; return c; }
+    if (photos.length !== c.steps.length) fail('VALIDATION_FAILED', 'Send one photo for each step.');
+    const phone = this.st.account!.phone;
+    c.failure = new Set(photos.map((p) => p.uri)).size < photos.length ? 'steps_not_followed' : phone.endsWith('1111') ? 'not_live' : null;
+    c.status = c.failure ? 'failed' : phone.endsWith('9999') ? 'unavailable' : 'passed';
+    if (!c.failure) c.selfieFileId = `${c.id}_selfie`;
+    c.triesLeft = this.triesLeft();
+    return c;
+  });
+  liveness: InterRideApi['liveness'] = (id) => this.authed(() => this.findCheck(id));
 
   kyc = () => this.authed(() => this.st.kyc);
   submitKyc: InterRideApi['submitKyc'] = ({ dateOfBirth, identityType, identityNumber, address, identityCheckConsent }) => this.authed(() => {

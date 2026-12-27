@@ -6,6 +6,7 @@ import { watDate } from '@/lib/format';
 import { parseDate } from '@/lib/validate';
 import { api, useMe } from '@/state/session';
 import { useAction } from '@/state/useAction';
+import { FaceCheckField } from '@/ui/FaceCheck';
 import { Button, Checkbox, Field, Notice, Screen, Select, Txt } from '@/ui/kit';
 import { PhotoField, Problem } from '@/ui/parts';
 
@@ -44,10 +45,10 @@ export default function Verification() {
       <Field label="Driver's licence number" value={f.licence} onChangeText={set('licence')} error={show('licence')} autoCapitalize="characters" />
       <Field label="Licence expiry date" value={f.expiry} onChangeText={set('expiry')} error={show('expiry')} placeholder="DD/MM/YYYY" keyboardType="numbers-and-punctuation" />
       <PhotoField label="Photo of your licence" purpose="licence" value={photos.licence ?? null} onChange={(licence) => setPhotos((p) => ({ ...p, licence }))} />
-      <PhotoField label="Selfie" purpose="selfie" hint="Your face, in good light, without a cap or sunglasses" value={photos.selfie ?? null} onChange={(selfie) => setPhotos((p) => ({ ...p, selfie }))} />
+      <FaceCheckField value={photos.selfie ?? null} onChange={(selfie) => setPhotos((p) => ({ ...p, selfie }))} />
       <Checkbox checked={consent} onChange={setConsent}>I agree to InterRide checking my ID details with the authority that issued them. Without this, our team can&apos;t check a NIN, and the review may take longer.</Checkbox>
       <Notice tone="plain">Only InterRide&apos;s reviewers see these. Passengers see that you are verified, not your documents.</Notice>
-      {checked && !complete ? <Notice tone="bad">Add all three photos.</Notice> : null}
+      {checked && !complete ? <Notice tone="bad">Add both photos and do the face check.</Notice> : null}
       <Problem of={send.error} />
       <Button title="Send for review" busy={send.isPending} onPress={submit} />
     </Screen>

@@ -16,6 +16,10 @@
         "monochromeImage": "./assets/adaptive.png"
       },
       "softwareKeyboardLayoutMode": "resize",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.VIBRATE"
+      ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
       ]
@@ -45,7 +49,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "InterRide uses the camera for your ID, licence, vehicle papers and profile photo.",
+          "cameraPermission": "InterRide uses the camera for your face check, ID, licence, vehicle papers and profile photo.",
           "photosPermission": "InterRide lets you choose photos of your ID, vehicle papers and profile.",
           "microphonePermission": false
         }

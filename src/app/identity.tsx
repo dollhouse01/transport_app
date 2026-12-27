@@ -7,6 +7,7 @@ import { verificationLook } from '@/lib/status';
 import { parseDate } from '@/lib/validate';
 import { api, useMe } from '@/state/session';
 import { useAction } from '@/state/useAction';
+import { FaceCheckField } from '@/ui/FaceCheck';
 import { Button, Card, Checkbox, Chip, Field, Line, Loading, LoadFailed, Notice, Row, Screen, Select, Txt } from '@/ui/kit';
 import { DemoControl, live, PhotoField, Problem } from '@/ui/parts';
 
@@ -67,10 +68,10 @@ function Form({ name, kyc }: { name: string; kyc: CustomerKyc }) {
       <Field label="ID number" value={f.idNumber} onChangeText={set('idNumber')} error={show('idNumber')} autoCapitalize="characters" keyboardType={f.idType === 'nin' ? 'number-pad' : 'default'} />
       <Field label="Home address" value={f.address} onChangeText={set('address')} error={show('address')} autoComplete="street-address" />
       <PhotoField label="Photo of your ID" purpose="identity" value={photos.id ?? null} onChange={(id) => setPhotos((p) => ({ ...p, id }))} />
-      <PhotoField label="Selfie" purpose="selfie" hint="Your face, in good light, without a cap or sunglasses" value={photos.selfie ?? null} onChange={(selfie) => setPhotos((p) => ({ ...p, selfie }))} />
+      <FaceCheckField value={photos.selfie ?? null} onChange={(selfie) => setPhotos((p) => ({ ...p, selfie }))} />
       <Checkbox checked={consent} onChange={setConsent} error={checked && !consent ? 'We need your agreement to do this check.' : null}>I agree to InterRide checking these details with the authority that issued my ID.</Checkbox>
       <Notice tone="plain">Only InterRide&apos;s reviewers see these. Drivers never see your documents.</Notice>
-      {checked && !complete ? <Notice tone="bad">Add both photos.</Notice> : null}
+      {checked && !complete ? <Notice tone="bad">Add the photo of your ID and do the face check.</Notice> : null}
       <Problem of={send.error} />
       <Button title="Send for review" busy={send.isPending} onPress={submit} />
     </Screen>

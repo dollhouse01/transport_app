@@ -188,3 +188,23 @@ test('each payment attempt decides the wallet part again', async () => {
   expect((await api.initializePayment({ bookingId: b.id, useWallet: false })).payment.amountKobo).toBe(b.totalKobo);
   expect((await api.wallet()).balanceKobo).toBe(300000);
 });
+
+test('a face check asks for different movements, passes with one photo each, and says it is only a test', async () => {
+  const c = await api.startLiveness();
+  expect(c.steps[0]).toBe('look_straight');
+  expect(new Set(c.steps).size).toBe(4);
+  const photos = c.steps.map((s) => ({ uri: s, name: 'x.jpg', mimeType: 'image/jpeg' }));
+  const done = await api.sendLiveness(c.id, photos);
+  expect(done).toMatchObject({ status: 'passed', test: true });
+  expect(done.selfieFileId).toBeTruthy();
+  expect(await api.sendLiveness(c.id, photos)).toEqual(done);
+});
+
+test('one photo sent for every movement fails, and five failures end the tries for the day', async () => {
+  for (let left = 4; left >= 0; left--) {
+    const c = await api.startLiveness();
+    const r = await api.sendLiveness(c.id, c.steps.map(() => ({ uri: 'same', name: 'x.jpg', mimeType: 'image/jpeg' })));
+    expect(r).toMatchObject({ status: 'failed', failure: 'steps_not_followed', selfieFileId: null, triesLeft: left });
+  }
+  await expect(api.startLiveness()).rejects.toMatchObject({ code: 'LIVENESS_LIMIT' });
+});

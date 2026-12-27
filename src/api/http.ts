@@ -14,6 +14,12 @@ const UPLOAD_TIMEOUT_MS = 90000;
 const isFresh = (s: SavedSession) => Date.parse(s.accessTokenExpiresAt) - Date.now() > 60000;
 const newKey = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
 
+async function attach(form: FormData, field: string, file: PickedFile) {
+  if (Platform.OS === 'web') form.append(field, await (await fetch(file.uri)).blob(), file.name);
+  // React Native reads the file from its address when given this shape.
+  else form.append(field, { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob);
+}
+
 /** The live API. Method for method it follows contract/API.md in dollhouse01/transport. */
 export class HttpApi implements InterRideApi {
   private access: string | null = null;
@@ -153,9 +159,7 @@ export class HttpApi implements InterRideApi {
   upload = async (file: PickedFile, purpose: C.FilePurpose) => {
     const form = new FormData();
     form.append('purpose', purpose);
-    if (Platform.OS === 'web') form.append('file', await (await fetch(file.uri)).blob(), file.name);
-    // React Native reads the file from its address when given this shape.
-    else form.append('file', { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob);
+    await attach(form, 'file', file);
     return this.call<C.FileRef>('POST', '/files', form);
   };
   fileSource = (id: C.Id) => ({ uri: `${this.base}/files/${id}`, headers: { Authorization: `Bearer ${this.access}` } });
@@ -165,6 +169,14 @@ export class HttpApi implements InterRideApi {
   markNotificationsRead = () => this.post<void>('/notifications/read', {});
   createTicket = (b: C.CreateTicketRequest) => this.post<C.Ticket>('/support/tickets', b);
   tickets = () => this.get<C.Page<C.Ticket>>('/support/tickets', { pageSize: 50 });
+
+  startLiveness = () => this.post<C.LivenessCheck>('/liveness-checks', { faceCheckConsent: true } satisfies C.StartLivenessRequest);
+  sendLiveness = async (id: C.Id, photos: PickedFile[]) => {
+    const form = new FormData();
+    for (const p of photos) await attach(form, 'photos', p);
+    return this.call<C.LivenessCheck>('POST', `/liveness-checks/${id}/photos`, form);
+  };
+  liveness = (id: C.Id) => this.get<C.LivenessCheck>(`/liveness-checks/${id}`);
 
   kyc = () => this.get<C.CustomerKyc>('/kyc');
   submitKyc = (b: C.SubmitKycRequest) => this.post<C.CustomerKyc>('/kyc', b);

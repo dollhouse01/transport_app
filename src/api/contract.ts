@@ -71,6 +71,10 @@ export type ErrorCode =
   | 'KYC_REQUIRED'
   | 'CONSENT_REQUIRED'
   | 'WALLET_FROZEN'
+  /** Take the selfie with a liveness check (POST /liveness-checks) and submit again. */
+  | 'LIVENESS_REQUIRED'
+  /** Too many failed liveness checks today. */
+  | 'LIVENESS_LIMIT'
   | 'WALLET_LIMIT'
   | 'WALLET_TOP_UPS_OFF'
   | 'PROMO_INVALID'
@@ -168,6 +172,8 @@ export interface PublicConfig {
   termsVersion: string;
   /** When true, a customer needs approved KYC before an offer or a booking. */
   customerKycRequired: boolean;
+  /** A selfie for KYC or driver verification must come from a liveness check. */
+  livenessRequired: boolean;
   walletTopUpsEnabled: boolean;
   cities: City[];
 }
@@ -282,6 +288,8 @@ export interface PublicDriver extends PublicUser {
 // ───────────────────────────── Files ─────────────────────────────
 
 export type FilePurpose = 'profile_photo' | 'identity' | 'licence' | 'selfie' | 'vehicle' | 'evidence'
+  /** A photo from a liveness check. Never uploaded with POST /files. */
+  | 'liveness'
   /** Uploaded by an admin with POST /admin/files. */
   | 'company';
 
@@ -292,6 +300,41 @@ export interface FileRef {
   mimeType: string;
   sizeBytes: number;
   createdAt: IsoDateTime;
+}
+
+// ───────────────────────────── Liveness check ─────────────────────────────
+
+/** What the person does in front of the camera. Left and right are the person's own. `blink` is a photo with the eyes shut, `nod` with the head lowered. */
+export type LivenessStep = 'look_straight' | 'turn_left' | 'turn_right' | 'blink' | 'smile' | 'nod';
+
+/**
+ * waiting: send the photos before `expiresAt`. checking: they are with the provider. unavailable: the provider gave no
+ * answer; the person may go on, and an admin looks at the photos.
+ */
+export type LivenessStatus = 'waiting' | 'checking' | 'passed' | 'failed' | 'unavailable' | 'expired';
+
+export type LivenessFailure = 'not_live' | 'steps_not_followed' | 'no_face' | 'several_faces' | 'bad_photo';
+
+/** POST /liveness-checks */
+export interface StartLivenessRequest {
+  /** Must be true: the person agrees to photos of their face being taken, checked by a provider and compared with their ID. */
+  faceCheckConsent: true;
+}
+
+export interface LivenessCheck {
+  id: Id;
+  status: LivenessStatus;
+  /** Chosen at random each time. One photo each, in this order. */
+  steps: LivenessStep[];
+  expiresAt: IsoDateTime;
+  /** Why it failed. Null otherwise. */
+  failure: LivenessFailure | null;
+  /** When passed or unavailable: use it as `selfieFileId` within 7 days. */
+  selfieFileId: Id | null;
+  /** Failed tries left in the next 24 hours. */
+  triesLeft: number;
+  /** The test provider answers, so the result means nothing. Tell the person taking it. */
+  test: boolean;
 }
 
 // ───────────────────────────── Drivers and vehicles ─────────────────────────────
@@ -1253,6 +1296,8 @@ export interface Settings {
   /** After the driver completes, silence from the passenger for this long counts as confirmed. */
   completionTimeoutHours: number;
   customerKycRequired: boolean;
+  /** Refuse a selfie that did not come from a liveness check, for passengers and drivers. */
+  livenessRequired: boolean;
   /** Check a NIN with the provider as soon as it is submitted, when the person agreed. */
   autoNinCheck: boolean;
   /** Off until the licence question for holding customers' money is answered. */
@@ -1279,7 +1324,10 @@ export interface AuditEntry {
 
 export type KycSubjectType = 'customer' | 'driver' | 'company';
 
-export type IdentityCheckType = 'nin' | 'driving_licence' | 'face_match' | 'cac' | 'bank_account';
+/** face_match compares the selfie with the photo held for the NIN, or with the photo on the ID when there is no NIN. */
+export type IdentityCheckType = 'nin' | 'driving_licence' | 'face_match' | 'cac' | 'bank_account' | 'liveness';
+/** A liveness check needs the person in front of their own camera, so an admin cannot run it. */
+export type RunnableCheckType = Exclude<IdentityCheckType, 'liveness'>;
 /** unavailable: the provider gave no answer. It is neither a pass nor a mismatch. */
 export type IdentityCheckStatus = 'passed' | 'mismatch' | 'not_found' | 'unavailable';
 
@@ -1326,13 +1374,31 @@ export interface KycCaseDetail extends KycCase {
   /** Other accounts that gave the same identity number. */
   sameIdentity: AdminPerson[];
   /** Which checks can be run on this case. */
-  availableChecks: IdentityCheckType[];
+  availableChecks: RunnableCheckType[];
   /** Every run, newest first. */
   checkHistory: IdentityCheck[];
+  /** How the selfie on this case was taken. Null when it did not come from a liveness check, and for a company. */
+  liveness: LivenessReview | null;
+}
+
+export interface LivenessReview {
+  id: Id;
+  status: 'passed' | 'unavailable';
+  /** "test" until a real provider is connected; its answers mean nothing. */
+  provider: string;
+  providerReference: string | null;
+  takenAt: IsoDateTime;
+  /** When the person agreed to the face check. */
+  consentAt: IsoDateTime;
+  /** Open with GET /admin/files/:id. `fileId` is null once the photos are deleted. */
+  photos: { step: LivenessStep; fileId: Id | null }[];
+  photosDeletedOn: IsoDate;
+  /** This person's failed tries in the last 30 days. */
+  failedTries: number;
 }
 
 export interface RunCheckRequest {
-  type: IdentityCheckType;
+  type: RunnableCheckType;
 }
 
 export interface AssignRequest {
@@ -1753,7 +1819,8 @@ export type RiskKind =
   | 'identity_mismatch'
   | 'many_cancellations'
   | 'many_no_shows'
-  | 'failed_payments';
+  | 'failed_payments'
+  | 'failed_liveness';
 
 /** Raised by a job every hour. A flag restricts nobody; a person decides. */
 export interface RiskFlag {
