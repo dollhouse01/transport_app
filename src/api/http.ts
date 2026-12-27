@@ -2,13 +2,16 @@ import { Platform } from 'react-native';
 import { AppError, type InterRideApi, type PickedFile } from './client';
 import type * as C from './contract';
 
+export type SavedSession = Pick<C.Session, 'refreshToken' | 'accessToken' | 'accessTokenExpiresAt'>;
 export interface TokenStore {
-  get(): Promise<string | null>;
-  set(refreshToken: string | null): Promise<void>;
+  get(): Promise<SavedSession | null>;
+  set(session: SavedSession | null): Promise<void>;
 }
 
 const TIMEOUT_MS = 20000;
 const UPLOAD_TIMEOUT_MS = 90000;
+/** Still good for at least another minute. */
+const isFresh = (s: SavedSession) => Date.parse(s.accessTokenExpiresAt) - Date.now() > 60000;
 const newKey = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
 
 /** The live API. Method for method it follows contract/API.md in dollhouse01/transport. */
@@ -25,13 +28,20 @@ export class HttpApi implements InterRideApi {
     private onSignedOut: () => void,
   ) {}
 
-  /** Signs in with the saved refresh token, if there is one. False means the person must sign in. */
+  /**
+   * Signs in with what was saved, if anything. False means the person must sign in.
+   * Refreshes only when it must: an app closed before the answer arrives loses its only refresh token.
+   */
   async restore(): Promise<boolean> {
-    return (await this.tokens.get()) ? this.refresh() : false;
+    const saved = await this.tokens.get();
+    if (!saved) return false;
+    if (!isFresh(saved)) return this.refresh();
+    this.access = saved.accessToken;
+    return true;
   }
   accessToken = () => this.access;
   /** A token that has not run out, for the realtime connection. */
-  freshToken = async () => { await this.refresh(); return this.access; };
+  freshToken = async () => { await this.restore(); return this.access; };
 
   private async send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
     const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
@@ -95,9 +105,9 @@ export class HttpApi implements InterRideApi {
     return this.refreshing;
   }
   private async doRefresh(): Promise<boolean> {
-    const refreshToken = await this.tokens.get();
-    if (!refreshToken) return false;
-    const res = await this.send('POST', '/auth/refresh', { refreshToken });
+    const saved = await this.tokens.get();
+    if (!saved) return false;
+    const res = await this.send('POST', '/auth/refresh', { refreshToken: saved.refreshToken });
     if (res.status === 401 || res.status === 403) {
       this.access = null;
       await this.tokens.set(null);
@@ -108,8 +118,9 @@ export class HttpApi implements InterRideApi {
     return true;
   }
   private async keep(s: C.Session) {
+    // Saved before it is used: from first use on, the server refuses the old one.
+    await this.tokens.set({ refreshToken: s.refreshToken, accessToken: s.accessToken, accessTokenExpiresAt: s.accessTokenExpiresAt });
     this.access = s.accessToken;
-    await this.tokens.set(s.refreshToken);
     return s;
   }
 
@@ -129,9 +140,9 @@ export class HttpApi implements InterRideApi {
   forgotPassword = (phone: string) => this.post<C.OtpSentResponse>('/auth/forgot-password', { phone });
   resetPassword = async (b: C.ResetPasswordRequest) => this.keep(await this.post<C.Session>('/auth/reset-password', b));
   logout = async () => {
-    const refreshToken = await this.tokens.get();
+    const saved = await this.tokens.get();
     try {
-      if (refreshToken) await this.post<void>('/auth/logout', { refreshToken });
+      if (saved) await this.post<void>('/auth/logout', { refreshToken: saved.refreshToken });
     } catch { /* signing out on the phone must work without a connection */ }
     this.access = null;
     await this.tokens.set(null);

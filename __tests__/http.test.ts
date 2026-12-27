@@ -1,10 +1,10 @@
 import { AppError } from '@/api/client';
-import { HttpApi } from '@/api/http';
+import { HttpApi, type SavedSession } from '@/api/http';
 
 type Reply = { status: number; body?: unknown } | 'lost';
 let calls: { path: string; method: string; headers: Record<string, string>; body: unknown }[];
 let answer: (path: string, headers: Record<string, string>) => Reply;
-let saved: string | null;
+let saved: SavedSession | null;
 let out: jest.Mock;
 let api: HttpApi;
 
@@ -12,7 +12,7 @@ const session = (n: number) => ({ accessToken: `a${n}`, refreshToken: `r${n}`, a
 
 beforeEach(() => {
   calls = [];
-  saved = 'r0';
+  saved = session(0);
   out = jest.fn();
   api = new HttpApi('https://x.test/v1', { get: async () => saved, set: async (v) => { saved = v; } }, out);
   globalThis.fetch = jest.fn(async (url: string, init: RequestInit) => {
@@ -30,18 +30,29 @@ test('several expired calls share one refresh, because a refresh token works onc
   answer = (path, h) => (path === '/auth/refresh' ? { status: 200, body: session(++n) } : h.Authorization === 'Bearer a1' ? { status: 200, body: {} } : { status: 401, body: {} });
   await Promise.all([api.me(), api.myTrips(), api.bookings()]);
   expect(calls.filter((c) => c.path === '/auth/refresh')).toHaveLength(1);
-  expect(saved).toBe('r1');
+  expect(saved?.refreshToken).toBe('r1');
   expect(out).not.toHaveBeenCalled();
 });
 
 test('a refused refresh signs out, a lost one does not', async () => {
   answer = (path) => (path === '/auth/refresh' ? 'lost' : { status: 401 });
   await expect(api.me()).rejects.toMatchObject({ code: 'NETWORK' });
-  expect(saved).toBe('r0');
+  expect(saved?.refreshToken).toBe('r0');
   answer = () => ({ status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'Sign in again.' } } });
   await expect(api.me()).rejects.toMatchObject({ code: 'UNAUTHENTICATED', message: 'Sign in again.' });
   expect(saved).toBeNull();
   expect(out).toHaveBeenCalledTimes(1);
+});
+
+test('a sign-in that is still good is used as it is, so opening the app or connecting never spends the refresh token', async () => {
+  answer = () => ({ status: 200, body: session(6) });
+  saved = { ...session(5), accessTokenExpiresAt: new Date(Date.now() + 3600000).toISOString() };
+  expect(await api.restore()).toBe(true);
+  expect(await api.freshToken()).toBe('a5');
+  expect(calls).toHaveLength(0);
+  saved = { ...session(5), accessTokenExpiresAt: new Date(Date.now() + 30000).toISOString() };
+  expect(await api.freshToken()).toBe('a6');
+  expect(calls.map((c) => c.path)).toEqual(['/auth/refresh']);
 });
 
 test('sending again after a lost answer repeats the key; after an answer it is a new request', async () => {

@@ -1,14 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
-import type { TokenStore } from '@/api/http';
+import type { SavedSession, TokenStore } from '@/api/http';
 
-const KEY = 'interride.refresh';
+const KEY = 'interride.session';
+const parse = (json: string | null) => JSON.parse(json ?? 'null') as SavedSession | null;
 
 /** Android Keystore or iOS Keychain. The web build is for previews only and has neither. */
 export const tokenStore: TokenStore = Platform.OS === 'web'
-  ? { get: () => AsyncStorage.getItem(KEY), set: (v) => (v ? AsyncStorage.setItem(KEY, v) : AsyncStorage.removeItem(KEY)) }
-  : { get: () => SecureStore.getItemAsync(KEY), set: (v) => (v ? SecureStore.setItemAsync(KEY, v) : SecureStore.deleteItemAsync(KEY)) };
+  ? { get: async () => parse(await AsyncStorage.getItem(KEY)), set: (s) => (s ? AsyncStorage.setItem(KEY, JSON.stringify(s)) : AsyncStorage.removeItem(KEY)) }
+  : { get: async () => parse(await SecureStore.getItemAsync(KEY)), set: (s) => (s ? SecureStore.setItemAsync(KEY, JSON.stringify(s)) : SecureStore.deleteItemAsync(KEY)) };
 
 const DEMO_KEY = 'interride.demo';
 export const demoStore = {
