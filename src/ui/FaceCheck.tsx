@@ -11,7 +11,7 @@ import { Button, Checkbox, Icon, Notice, Row, strong, Txt } from './kit';
 import { Problem } from './parts';
 import { colors, radius, space } from './theme';
 
-const TEST = "This is a test check. No company is checking faces yet, so the result doesn't show that anyone is real.";
+const TEST = "This is a test check. Faces are not being checked yet, so the result doesn't show that anyone is real.";
 
 /** The selfie for an identity check. It comes from a guided check in front of the camera, never from the phone's gallery. */
 export function FaceCheckField({ value, onChange }: { value: string | null; onChange: (selfieFileId: string) => void }) {
@@ -99,7 +99,7 @@ function FaceCheck({ close, onDone }: { close: () => void; onDone: (passed: Live
             <View style={{ gap: space.sm }}>
               {['Find a bright place, with the light on your face', 'Take off your cap, mask or sunglasses', 'Make sure nobody else is in view'].map((t) => <Row key={t}><Icon name="checkmark" color={colors.green} /><Txt style={{ flex: 1 }}>{t}</Txt></Row>)}
             </View>
-            <Checkbox checked={consent} onChange={setConsent} error={asked && !consent ? 'We need your agreement to do this check.' : null}>I agree to Ride2Geda taking photos of my face, having them checked by a verification company, and comparing them with my ID.</Checkbox>
+            <Checkbox checked={consent} onChange={setConsent} error={asked && !consent ? 'We need your agreement to do this check.' : null}>I agree to Ride2Geda taking photos of my face, checking that they show a live person, and comparing them with my ID.</Checkbox>
             <Txt kind="small">The photos are deleted from this phone once sent. Ride2Geda deletes them after 30 days, except the selfie, which stays with your verification.</Txt>
             <Problem of={start.error} />
             <Button title="Start face check" icon="camera-outline" busy={start.isPending} onPress={() => { setAsked(true); if (consent) start.mutate(); }} />

@@ -45,7 +45,7 @@ npm run typecheck && npm run lint && npm test
 
 ## Before release
 
-- Connect a real face-check company on the server. Until then every check is a test.
+- Run the server with its own face check switched on. Until then every check is a test, and the app says so.
 - Try the face check on several phones: the angles in `src/lib/liveness.ts` were chosen without one. The browser build has no camera and sends drawings.
 - Firebase: add `google-services.json` and set `android.googleServicesFile` in `app.json`. Until then there are no push notifications.
 - Choose the final Android package name (`com.ride2geda.app` for now); it cannot change after the first Play Store upload.
