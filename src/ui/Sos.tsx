@@ -18,10 +18,10 @@ export function Sos({ tripId }: { tripId: string }) {
       <Sheet open={open} onClose={() => setOpen(false)} title="Emergency">
         <Txt>If you are in danger, call 112 first.</Txt>
         <Button title="Call 112" kind="danger" icon="call-outline" onPress={() => void Linking.openURL('tel:112')} />
-        {send.isSuccess ? <Notice title="Alert sent">InterRide&apos;s safety team has your trip details. Reference {send.data.reference}.</Notice> : (
+        {send.isSuccess ? <Notice title="Alert sent">Ride2Geda&apos;s safety team has your trip details. Reference {send.data.reference}.</Notice> : (
           <>
             <Problem of={send.error} />
-            <Button title="Alert InterRide's safety team" kind="plain" busy={send.isPending} onPress={() => send.mutate()} />
+            <Button title="Alert Ride2Geda's safety team" kind="plain" busy={send.isPending} onPress={() => send.mutate()} />
             <Txt kind="small">This sends your trip and, if you allow it, your position.</Txt>
           </>
         )}

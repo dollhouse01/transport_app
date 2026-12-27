@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 60
     env:
       # Repository variable, ending in /v1. While it is not set, the build is the demo.
-      EXPO_PUBLIC_API_URL: ${{ vars.INTERRIDE_API_URL }}
+      EXPO_PUBLIC_API_URL: ${{ vars.RIDE2GEDA_API_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,7 +44,7 @@ jobs:
         working-directory: android
       - uses: actions/upload-artifact@v4
         with:
-          name: interride-android
+          name: ride2geda-android
           path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30

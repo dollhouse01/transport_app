@@ -66,7 +66,7 @@ export class HttpApi implements InterRideApi {
         body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
       });
     } catch {
-      throw new AppError('NETWORK', "Can't reach InterRide. Check your connection and try again.");
+      throw new AppError('NETWORK', "Can't reach Ride2Geda. Check your connection and try again.");
     } finally {
       clearTimeout(timer);
     }

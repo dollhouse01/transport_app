@@ -1,3 +1,7 @@
+import { BricolageGrotesque_500Medium } from '@expo-google-fonts/bricolage-grotesque/500Medium';
+import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque/700Bold';
+import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -7,7 +11,7 @@ import { SessionProvider, useSession } from '@/state/session';
 import { openTappedPushes } from '@/state/push';
 import { TripTracker } from '@/state/TripTracker';
 import { Button, Empty, Screen } from '@/ui/kit';
-import { colors } from '@/ui/theme';
+import { colors, font } from '@/ui/theme';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -22,13 +26,15 @@ export default function Root() {
 
 function Navigation() {
   const { status, retry } = useSession();
-  useEffect(() => { if (status !== 'loading') void SplashScreen.hideAsync(); }, [status]);
+  const [fonts, fontError] = useFonts({ BricolageGrotesque_500Medium, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold });
+  const ready = status !== 'loading' && (fonts || !!fontError);
+  useEffect(() => { if (ready) void SplashScreen.hideAsync(); }, [ready]);
   useEffect(() => (status === 'signed-in' ? openTappedPushes() : undefined), [status]);
-  if (status === 'loading') return null;
+  if (!ready) return null;
   if (status === 'offline') {
     return (
       <Screen edges={['top']}>
-        <Empty icon="cloud-offline-outline" title="No connection" body="InterRide couldn't be reached. You are still signed in." action={<Button title="Try again" onPress={retry} />} />
+        <Empty icon="cloud-offline-outline" title="No connection" body="Ride2Geda couldn't be reached. You are still signed in." action={<Button title="Try again" onPress={retry} />} />
       </Screen>
     );
   }
@@ -37,7 +43,7 @@ function Navigation() {
     <>
       {signedIn ? <TripTracker /> : null}
       <Stack screenOptions={{
-        headerStyle: { backgroundColor: colors.bg }, headerShadowVisible: false, headerTintColor: colors.green, headerTitleStyle: { color: colors.ink },
+        headerStyle: { backgroundColor: colors.bg }, headerShadowVisible: false, headerTintColor: colors.green, headerTitleStyle: { color: colors.ink, fontFamily: font.bold.fontFamily },
         contentStyle: { backgroundColor: colors.bg }, headerBackButtonDisplayMode: 'minimal',
       }}>
         <Stack.Protected guard={signedIn} redirectTo="/welcome">

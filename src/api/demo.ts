@@ -479,7 +479,7 @@ export class DemoBackend implements InterRideApi {
     if (code.trim().toUpperCase() !== DEMO_PROMO) fail('PROMO_INVALID', 'That code is not valid.');
     if (this.st.wallet.codes.includes(DEMO_PROMO)) fail('PROMO_INVALID', 'You have already used this code.');
     this.st.wallet.codes.push(DEMO_PROMO);
-    this.walletEntry('promo_credit', 'credit', PROMO_KOBO, { note: 'Welcome to InterRide', expiresOn: addDays(watDate(new Date(this.now())), 90) });
+    this.walletEntry('promo_credit', 'credit', PROMO_KOBO, { note: 'Welcome to Ride2Geda', expiresOn: addDays(watDate(new Date(this.now())), 90) });
     return this.walletView();
   });
   startTopUp: InterRideApi['startTopUp'] = (amountKobo) => this.authed(() => {

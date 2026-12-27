@@ -32,7 +32,7 @@ export default function Identity() {
       {k.status === 'pending' ? (
         <>
           <Notice tone="wait" title="We are checking your details">You&apos;ll get a notification when there is a decision.</Notice>
-          <DemoControl title="Approve my identity" hint="play InterRide's reviewer." run={(d) => d.demoApproveKyc()} />
+          <DemoControl title="Approve my identity" hint="play Ride2Geda's reviewer." run={(d) => d.demoApproveKyc()} />
         </>
       ) : null}
     </Screen>
@@ -69,8 +69,8 @@ function Form({ name, kyc }: { name: string; kyc: CustomerKyc }) {
       <Field label="Home address" value={f.address} onChangeText={set('address')} error={show('address')} autoComplete="street-address" />
       <PhotoField label="Photo of your ID" purpose="identity" value={photos.id ?? null} onChange={(id) => setPhotos((p) => ({ ...p, id }))} />
       <FaceCheckField value={photos.selfie ?? null} onChange={(selfie) => setPhotos((p) => ({ ...p, selfie }))} />
-      <Checkbox checked={consent} onChange={setConsent} error={checked && !consent ? 'We need your agreement to do this check.' : null}>I agree to InterRide checking these details with the authority that issued my ID.</Checkbox>
-      <Notice tone="plain">Only InterRide&apos;s reviewers see these. Drivers never see your documents.</Notice>
+      <Checkbox checked={consent} onChange={setConsent} error={checked && !consent ? 'We need your agreement to do this check.' : null}>I agree to Ride2Geda checking these details with the authority that issued my ID.</Checkbox>
+      <Notice tone="plain">Only Ride2Geda&apos;s reviewers see these. Drivers never see your documents.</Notice>
       {checked && !complete ? <Notice tone="bad">Add the photo of your ID and do the face check.</Notice> : null}
       <Problem of={send.error} />
       <Button title="Send for review" busy={send.isPending} onPress={submit} />

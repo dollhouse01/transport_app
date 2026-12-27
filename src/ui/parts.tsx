@@ -8,7 +8,7 @@ import { bookingLook } from '@/lib/status';
 import { api, demo } from '@/state/session';
 import { useAction } from '@/state/useAction';
 import { Button, Card, Chip, Icon, Line, Notice, problem, Row, Sheet, strong, Txt } from './kit';
-import { colors, radius, space } from './theme';
+import { colors, font, radius, space } from './theme';
 
 export const route = (t: Trip) => `${t.origin.name} to ${t.destination.name}`;
 export const carLabel = (v: { make: string; model: string; year: number }) => `${v.make} ${v.model} ${v.year}`;
@@ -96,7 +96,7 @@ export function DayPicker({ value, onChange, days = 30 }: { value: string; onCha
           const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : dayLabel(watInstant(d, '12:00'));
           return (
             <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={label} onPress={() => onChange(d)} style={[styles.day, on && styles.dayOn]}>
-              <Txt style={{ fontSize: 14, fontWeight: '600', color: on ? colors.white : colors.ink }}>{label}</Txt>
+              <Txt style={{ ...font.bold, fontSize: 14, color: on ? colors.white : colors.ink }}>{label}</Txt>
             </Pressable>
           );
         })}
@@ -147,7 +147,7 @@ export function PhotoField({ label, purpose, value, onChange, hint }: {
           <Txt kind="small">{upload.isPending ? 'Uploading…' : value ? 'Added. Tap to replace.' : hint ?? 'Tap to add a clear photo'}</Txt>
         </View>
       </Pressable>
-      {denied ? <Notice tone="bad">InterRide has no camera access. Allow it in your phone settings, or choose an existing photo.</Notice> : null}
+      {denied ? <Notice tone="bad">Ride2Geda has no camera access. Allow it in your phone settings, or choose an existing photo.</Notice> : null}
       <Problem of={upload.error} />
       <Sheet open={open} onClose={() => setOpen(false)} title={label}>
         <Button title="Take a photo" icon="camera-outline" onPress={() => void pick('camera')} />

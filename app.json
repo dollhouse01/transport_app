@@ -1,17 +1,17 @@
 {
   "expo": {
-    "name": "InterRide",
-    "slug": "interride",
-    "scheme": "interride",
+    "name": "Ride2Geda",
+    "slug": "ride2geda",
+    "scheme": "ride2geda",
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
-    "backgroundColor": "#F3F5F1",
+    "backgroundColor": "#F5F7EF",
     "android": {
-      "package": "com.interride.app",
+      "package": "com.ride2geda.app",
       "adaptiveIcon": {
-        "backgroundColor": "#0B6B4F",
+        "backgroundColor": "#BFE925",
         "foregroundImage": "./assets/adaptive.png",
         "monochromeImage": "./assets/adaptive.png"
       },
@@ -25,7 +25,7 @@
       ]
     },
     "ios": {
-      "bundleIdentifier": "com.interride.app",
+      "bundleIdentifier": "com.ride2geda.app",
       "supportsTablet": false
     },
     "web": {
@@ -43,27 +43,27 @@
         {
           "image": "./assets/splash.png",
           "imageWidth": 160,
-          "backgroundColor": "#0B6B4F"
+          "backgroundColor": "#BFE925"
         }
       ],
       [
         "expo-image-picker",
         {
-          "cameraPermission": "InterRide uses the camera for your face check, ID, licence, vehicle papers and profile photo.",
-          "photosPermission": "InterRide lets you choose photos of your ID, vehicle papers and profile.",
+          "cameraPermission": "Ride2Geda uses the camera for your face check, ID, licence, vehicle papers and profile photo.",
+          "photosPermission": "Ride2Geda lets you choose photos of your ID, vehicle papers and profile.",
           "microphonePermission": false
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "InterRide shares your position with your passengers during a journey you are driving, and with our safety team if you raise an SOS."
+          "locationWhenInUsePermission": "Ride2Geda shares your position with your passengers during a journey you are driving, and with our safety team if you raise an SOS."
         }
       ],
       [
         "expo-notifications",
         {
-          "color": "#0B6B4F"
+          "color": "#0B5D46"
         }
       ]
     ],

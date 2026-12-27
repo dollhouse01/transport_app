@@ -62,7 +62,7 @@ export default function DriveScreen() {
       ) : null}
       {t.status === 'in_progress' ? (
         <>
-          <Notice title="Journey in progress">{noPosition ? "Your position isn't being shared, because location is off or not allowed. Turn it on in your phone settings." : 'Your boarded passengers can see your position while InterRide is open on this phone. Sharing stops when you complete the journey.'}</Notice>
+          <Notice title="Journey in progress">{noPosition ? "Your position isn't being shared, because location is off or not allowed. Turn it on in your phone settings." : 'Your boarded passengers can see your position while Ride2Geda is open on this phone. Sharing stops when you complete the journey.'}</Notice>
           <Button title="Complete journey" icon="flag" onPress={() => { complete.reset(); setSheet('complete'); }} />
         </>
       ) : null}

@@ -1,6 +1,6 @@
-# InterRide mobile app
+# Ride2Geda mobile app
 
-One React Native (Expo) app for passengers and drivers of InterRide, the Nigerian interstate seat-sharing marketplace. The backend and admin console live in `dollhouse01/transport`.
+One React Native (Expo) app for passengers and drivers of Ride2Geda, the Nigerian interstate seat-sharing marketplace. The backend and admin console live in `dollhouse01/transport`.
 
 ## Run it
 
@@ -16,7 +16,7 @@ Without any settings the app starts as a **demo**: made-up trips and drivers, no
 
 To use the real backend, copy `.env.example` to `.env`, set `EXPO_PUBLIC_API_URL` and restart.
 
-Every push also builds an installable Android file: open the *Mobile app* run under Actions and download `interride-android`. Set the repository variable `INTERRIDE_API_URL` to make those builds use a server; it must be https.
+Every push also builds an installable Android file: open the *Mobile app* run under Actions and download `ride2geda-android`. Set the repository variable `RIDE2GEDA_API_URL` to make those builds use a server; it must be https.
 
 ## Checks
 
@@ -48,5 +48,5 @@ npm run typecheck && npm run lint && npm test
 - Connect a real face-check company on the server. Until then every check is a test.
 - Try the face check on several phones: the angles in `src/lib/liveness.ts` were chosen without one. The browser build has no camera and sends drawings.
 - Firebase: add `google-services.json` and set `android.googleServicesFile` in `app.json`. Until then there are no push notifications.
-- Choose the final Android package name (`com.interride.app` for now); it cannot change after the first Play Store upload.
+- Choose the final Android package name (`com.ride2geda.app` for now); it cannot change after the first Play Store upload.
 - A release signing key, and published Terms of Service and Privacy Policy to link from sign-up.

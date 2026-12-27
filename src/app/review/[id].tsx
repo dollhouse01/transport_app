@@ -23,7 +23,7 @@ export default function Review() {
       <Row style={{ justifyContent: 'center', paddingVertical: 12 }}>
         {[1, 2, 3, 4, 5].map((n) => (
           <Pressable key={n} accessibilityRole="radio" accessibilityState={{ checked: n === rating }} accessibilityLabel={`${n} ${n === 1 ? 'star' : 'stars'}`} onPress={() => setRating(n)} style={{ padding: 6 }}>
-            <Icon name={n <= rating ? 'star' : 'star-outline'} size={38} color={n <= rating ? colors.yellow : colors.muted} />
+            <Icon name={n <= rating ? 'star' : 'star-outline'} size={38} color={n <= rating ? colors.green : colors.muted} />
           </Pressable>
         ))}
       </Row>

@@ -46,7 +46,7 @@ export function FaceCamera(props: FaceCameraProps) {
   if (canRequestPermission) return <Loading />;
   return (
     <View style={{ gap: space.md }}>
-      <Notice tone="bad" title="InterRide can't use the camera">Allow the camera in your phone settings, then come back here.</Notice>
+      <Notice tone="bad" title="Ride2Geda can't use the camera">Allow the camera in your phone settings, then come back here.</Notice>
       <Button title="Open settings" onPress={() => void Linking.openSettings()} />
     </View>
   );

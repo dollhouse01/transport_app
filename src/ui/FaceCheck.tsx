@@ -99,15 +99,15 @@ function FaceCheck({ close, onDone }: { close: () => void; onDone: (passed: Live
             <View style={{ gap: space.sm }}>
               {['Find a bright place, with the light on your face', 'Take off your cap, mask or sunglasses', 'Make sure nobody else is in view'].map((t) => <Row key={t}><Icon name="checkmark" color={colors.green} /><Txt style={{ flex: 1 }}>{t}</Txt></Row>)}
             </View>
-            <Checkbox checked={consent} onChange={setConsent} error={asked && !consent ? 'We need your agreement to do this check.' : null}>I agree to InterRide taking photos of my face, having them checked by a verification company, and comparing them with my ID.</Checkbox>
-            <Txt kind="small">The photos are deleted from this phone once sent. InterRide deletes them after 30 days, except the selfie, which stays with your verification.</Txt>
+            <Checkbox checked={consent} onChange={setConsent} error={asked && !consent ? 'We need your agreement to do this check.' : null}>I agree to Ride2Geda taking photos of my face, having them checked by a verification company, and comparing them with my ID.</Checkbox>
+            <Txt kind="small">The photos are deleted from this phone once sent. Ride2Geda deletes them after 30 days, except the selfie, which stays with your verification.</Txt>
             <Problem of={start.error} />
             <Button title="Start face check" icon="camera-outline" busy={start.isPending} onPress={() => { setAsked(true); if (consent) start.mutate(); }} />
           </>
         ) : step ? (
           <>
             <View accessible accessibilityLabel={`Step ${photos.length + 1} of ${check.steps.length}`} style={{ flexDirection: 'row', gap: space.xs }}>
-              {check.steps.map((s, i) => <View key={s} style={[styles.bar, i < photos.length && { backgroundColor: colors.green }, i === photos.length && { backgroundColor: colors.yellow }]} />)}
+              {check.steps.map((s, i) => <View key={s} style={[styles.bar, i < photos.length && { backgroundColor: colors.green }, i === photos.length && { backgroundColor: colors.lime }]} />)}
             </View>
             <View style={{ alignItems: 'center' }}>
               <Txt kind="title" style={{ textAlign: 'center' }}>{STEPS[step].title}</Txt>

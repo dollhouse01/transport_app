@@ -46,7 +46,7 @@ export function DriverGate({ title, children }: { title: string; children: (appr
       {waiting ? (
         <>
           <Notice tone="wait" title="We are checking your details">You&apos;ll get a notification when there is a decision.</Notice>
-          <DemoControl title="Approve my details" hint="play InterRide's reviewer." run={(d) => d.demoApproveDriver()} />
+          <DemoControl title="Approve my details" hint="play Ride2Geda's reviewer." run={(d) => d.demoApproveDriver()} />
         </>
       ) : null}
     </Screen>

@@ -66,7 +66,7 @@ export default function TripScreen() {
         <Notice tone="plain" title={t.status === 'full' || t.seatsAvailable === 0 ? 'This trip is full' : 'This trip is no longer taking bookings'}>Go back to see other trips.</Notice>
       ) : config.data?.customerKycRequired && me.data && me.data.kycStatus !== 'approved' && me.data.driverStatus !== 'approved' ? (
         <>
-          <Notice tone="wait" title={me.data.kycStatus === 'pending' ? 'We are checking your identity' : 'Confirm your identity first'}>{me.data.kycStatus === 'pending' ? 'You can book as soon as it is approved.' : 'InterRide checks every passenger once before their first booking.'}</Notice>
+          <Notice tone="wait" title={me.data.kycStatus === 'pending' ? 'We are checking your identity' : 'Confirm your identity first'}>{me.data.kycStatus === 'pending' ? 'You can book as soon as it is approved.' : 'Ride2Geda checks every passenger once before their first booking.'}</Notice>
           <Button title={me.data.kycStatus === 'pending' ? 'See progress' : 'Confirm my identity'} onPress={() => router.push('/identity')} />
         </>
       ) : (

@@ -10,11 +10,11 @@ import { api, demo, useConfig } from '@/state/session';
 import { useAction } from '@/state/useAction';
 import { Button, Card, Empty, Field, Line, Loading, LoadFailed, Notice, Row, Screen, Sheet, strong, Txt } from '@/ui/kit';
 import { live, Problem } from '@/ui/parts';
-import { colors } from '@/ui/theme';
+import { colors, font } from '@/ui/theme';
 
 const ENTRY: Record<WalletEntryType, string> = {
-  top_up: 'Money added', refund: 'Refund', goodwill_credit: 'Credit from InterRide', promo_credit: 'Promotion code', credit_expired: 'Credit expired',
-  booking_payment: 'Paid for a booking', booking_released: 'Returned from an unpaid booking', adjustment: 'Correction by InterRide',
+  top_up: 'Money added', refund: 'Refund', goodwill_credit: 'Credit from Ride2Geda', promo_credit: 'Promotion code', credit_expired: 'Credit expired',
+  booking_payment: 'Paid for a booking', booking_released: 'Returned from an unpaid booking', adjustment: 'Correction by Ride2Geda',
 };
 
 export default function Wallet() {
@@ -30,7 +30,7 @@ export default function Wallet() {
     <Screen edges={['bottom']} onRefresh={() => void q.refetch()}>
       <Card style={{ backgroundColor: colors.greenSoft }}>
         <Txt kind="label">To spend on trips</Txt>
-        <Txt style={{ fontSize: 34, lineHeight: 42, fontWeight: '800', color: colors.green }}>{naira(w.balanceKobo + w.creditKobo)}</Txt>
+        <Txt style={{ ...font.heavy, fontSize: 34, lineHeight: 42, color: colors.green }}>{naira(w.balanceKobo + w.creditKobo)}</Txt>
         <Line label="Your money" value={naira(w.balanceKobo)} />
         <Line label="Free credit" value={naira(w.creditKobo)} />
       </Card>

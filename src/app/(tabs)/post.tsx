@@ -8,7 +8,7 @@ import { DriverGate } from '@/ui/DriverGate';
 import { Button, Card, Field, Loading, LoadFailed, Notice, Row, Screen, Select, Stepper, Txt } from '@/ui/kit';
 import { carLabel, DayPicker, Problem, TIMES } from '@/ui/parts';
 
-const HOURS = Array.from({ length: 30 }, (_, i) => (i + 2) / 2).map((h) => ({ value: String(h), label: `${Math.floor(h)} h${h % 1 ? ' 30 min' : ''}` }));
+const HOURS = [0.25, 0.5, 0.75, ...Array.from({ length: 30 }, (_, i) => (i + 2) / 2)].map((h) => ({ value: String(h), label: `${h >= 1 ? `${Math.floor(h)} h` : ''}${h % 1 ? ` ${(h % 1) * 60} min` : ''}`.trim() }));
 
 export default function Post() {
   return <DriverGate title="Post a trip">{(vehicles) => <PostForm vehicles={vehicles} />}</DriverGate>;

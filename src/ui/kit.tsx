@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppError } from '@/api/client';
-import { colors, radius, space } from './theme';
+import { colors, font, radius, space } from './theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 export const Icon = ({ name, size = 20, color = colors.ink }: { name: IconName; size?: number; color?: string }) => <Ionicons name={name} size={size} color={color} />;
@@ -19,17 +19,17 @@ export function Txt({ kind = 'body', style, children, numberOfLines }: {
   );
 }
 
-export function Screen({ children, footer, onRefresh, refreshing = false, edges = [] }: {
-  children: ReactNode; footer?: ReactNode; onRefresh?: () => void; refreshing?: boolean; edges?: ('top' | 'bottom')[];
+export function Screen({ children, footer, onRefresh, refreshing = false, edges = [], lime = false }: {
+  children: ReactNode; footer?: ReactNode; onRefresh?: () => void; refreshing?: boolean; edges?: ('top' | 'bottom')[]; lime?: boolean;
 }) {
   return (
-    <SafeAreaView style={styles.screen} edges={edges}>
+    <SafeAreaView style={[styles.screen, lime && styles.lime]} edges={edges}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
           refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.green} /> : undefined}>
           {children}
         </ScrollView>
-        {footer ? <View style={styles.footer}>{footer}</View> : null}
+        {footer ? <View style={[styles.footer, lime && styles.lime]}>{footer}</View> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -80,7 +80,7 @@ export function Field({ label, error, hint, ...props }: TextInputProps & { label
   return (
     <View style={box}>
       <Txt kind="label">{label}</Txt>
-      <TextInput accessibilityLabel={label} placeholderTextColor="#7A867F" {...props}
+      <TextInput accessibilityLabel={label} placeholderTextColor="#77768A" {...props}
         style={[styles.field, props.multiline && { minHeight: 96, textAlignVertical: 'top' }, !!error && { borderColor: colors.red }, props.style]} />
       {error ? <Txt kind="small" style={{ color: colors.red }}>{error}</Txt> : hint ? <Txt kind="small">{hint}</Txt> : null}
     </View>
@@ -103,12 +103,12 @@ export function Select({ label, value, options, onChange, placeholder = 'Choose'
       <Txt kind="label">{label}</Txt>
       <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${current?.label ?? placeholder}`} onPress={() => { setText(''); setOpen(true); }}
         style={[styles.field, styles.select, !!error && { borderColor: colors.red }]}>
-        <Txt numberOfLines={1} style={[{ flex: 1 }, !current && { color: '#7A867F' }]}>{current?.label ?? placeholder}</Txt>
+        <Txt numberOfLines={1} style={[{ flex: 1 }, !current && { color: '#77768A' }]}>{current?.label ?? placeholder}</Txt>
         <Icon name="chevron-down" size={18} />
       </Pressable>
       {error ? <Txt kind="small" style={{ color: colors.red }}>{error}</Txt> : null}
       <Sheet open={open} onClose={() => setOpen(false)} title={label}>
-        {search ? <TextInput accessibilityLabel={`Search ${label}`} placeholder="Search" placeholderTextColor="#7A867F" value={text} onChangeText={setText} style={styles.field} /> : null}
+        {search ? <TextInput accessibilityLabel={`Search ${label}`} placeholder="Search" placeholderTextColor="#77768A" value={text} onChangeText={setText} style={styles.field} /> : null}
         <ScrollView style={{ maxHeight: 380 }} keyboardShouldPersistTaps="handled">
           {shown.map((o) => (
             <Pressable key={o.value} accessibilityRole="button" accessibilityLabel={o.label} style={styles.option} onPress={() => { onChange(o.value); setOpen(false); }}>
@@ -220,40 +220,41 @@ export const LoadFailed = ({ error, retry }: { error: unknown; retry: () => void
   <Empty icon="cloud-offline-outline" title="This didn't load" body={problem(error)} action={<Button title="Try again" kind="plain" onPress={retry} />} />
 );
 
-export const strong = { fontWeight: '700' } as const;
+export const strong = font.bold;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  lime: { backgroundColor: colors.lime, borderTopWidth: 0 },
   content: { padding: space.lg, gap: space.md, paddingBottom: space.xl, width: '100%', maxWidth: 560, alignSelf: 'center' },
   footer: { padding: space.lg, gap: space.sm, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.line },
-  text: { color: colors.ink },
-  title: { fontSize: 24, fontWeight: '700', letterSpacing: -0.3 },
-  heading: { fontSize: 17, fontWeight: '700' },
+  text: { ...font.text, color: colors.ink },
+  title: { ...font.heavy, fontSize: 26, lineHeight: 31, letterSpacing: -0.5 },
+  heading: { ...font.bold, fontSize: 18, lineHeight: 23 },
   body: { fontSize: 16, lineHeight: 22 },
   small: { fontSize: 14, lineHeight: 19, color: colors.muted },
-  label: { fontSize: 14, fontWeight: '600' },
-  price: { fontSize: 20, fontWeight: '700' },
+  label: { ...font.bold, fontSize: 14, lineHeight: 19 },
+  price: { ...font.bold, fontSize: 20, lineHeight: 25 },
   strong,
   card: { backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, padding: space.lg, gap: space.sm },
   accent: { borderLeftWidth: 5, borderLeftColor: colors.green },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: space.lg },
   button: { minHeight: 48, borderRadius: radius.sm, paddingHorizontal: space.md, flexDirection: 'row', gap: space.sm, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
+  buttonText: { ...font.bold, fontSize: 16, lineHeight: 21, textAlign: 'center' },
   b_primary: { backgroundColor: colors.green },
-  b_offer: { backgroundColor: colors.yellow },
+  b_offer: { backgroundColor: colors.lime },
   b_plain: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   b_danger: { backgroundColor: colors.red },
   b_link: {},
-  field: { minHeight: 48, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.field, paddingHorizontal: space.md, paddingVertical: 10, fontSize: 16, color: colors.ink },
+  field: { ...font.text, minHeight: 48, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.field, paddingHorizontal: space.md, paddingVertical: 10, fontSize: 16, color: colors.ink },
   select: { flexDirection: 'row', alignItems: 'center' },
   option: { flexDirection: 'row', alignItems: 'center', minHeight: 52, borderBottomWidth: 1, borderColor: colors.line },
-  scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(20,32,27,0.45)' },
+  scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(21,18,45,0.5)' },
   sheet: { maxHeight: '94%', backgroundColor: colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: space.lg, gap: space.md, width: '100%', maxWidth: 560, alignSelf: 'center' },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xs, paddingVertical: 0 },
   step: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   chip: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'flex-start' },
-  chipText: { fontSize: 13, fontWeight: '600' },
+  chipText: { ...font.bold, fontSize: 13 },
   notice: { borderRadius: radius.sm, padding: space.md, gap: 2 },
   empty: { alignItems: 'center', gap: space.sm, paddingVertical: 48, paddingHorizontal: space.lg },
 });

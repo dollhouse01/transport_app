@@ -10,7 +10,7 @@ import { Button, Card, Line, Loading, LoadFailed, Notice, Row, Screen, Sheet, st
 import { BookingChip, DemoControl, DriverBlock, PriceLines, Problem, Radio, ReasonSheet, route, TripPlaces, useBooking } from '@/ui/parts';
 import { LastPosition } from '@/ui/LastPosition';
 import { Sos } from '@/ui/Sos';
-import { colors } from '@/ui/theme';
+import { colors, font } from '@/ui/theme';
 
 const REASONS = ['My plans changed', 'I found another way to travel', 'The driver asked me to cancel', 'The pickup time or place no longer works', 'Another reason'];
 
@@ -57,7 +57,7 @@ export default function BookingScreen() {
       {b.status === 'confirmed' && b.boardingCode ? (
         <Card style={{ alignItems: 'center', backgroundColor: colors.greenSoft }}>
           <Txt kind="label">Boarding code</Txt>
-          <Txt style={{ fontSize: 40, lineHeight: 48, fontWeight: '800', letterSpacing: 10, color: colors.green }}>{b.boardingCode}</Txt>
+          <Txt style={{ ...font.heavy, fontSize: 40, lineHeight: 48, letterSpacing: 10, color: colors.green }}>{b.boardingCode}</Txt>
           <Txt kind="small" style={{ textAlign: 'center' }}>First check that the plate number and the driver match. Then read this code to the driver.</Txt>
         </Card>
       ) : null}
@@ -100,7 +100,7 @@ export default function BookingScreen() {
             <>
               <Txt kind="label">Where should the refund go?</Txt>
               <Radio on={refundTo === 'original'} label="Back to my card or bank" onPress={() => setRefundTo('original')} />
-              <Radio on={refundTo === 'wallet'} label="To my InterRide wallet, within minutes" onPress={() => setRefundTo('wallet')} />
+              <Radio on={refundTo === 'wallet'} label="To my Ride2Geda wallet, within minutes" onPress={() => setRefundTo('wallet')} />
               {refundTo === 'wallet' ? <Txt kind="small">You can spend it on trips. It can&apos;t be withdrawn.</Txt> : null}
               <Txt kind="label">Why are you cancelling?</Txt>
             </>
