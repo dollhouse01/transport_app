@@ -41,9 +41,12 @@ npm run typecheck && npm run lint && npm test
 - Money is whole kobo. Times are shown in Nigerian time whatever the phone says.
 - The car's position is sent only while a trip is in progress and the app is open, and is always shown with its age.
 - Sign-in tokens are kept in the phone's secure storage.
+- The selfie for a verification comes from the face check, never from the gallery. The phone's face detector (`src/lib/liveness.ts`) only decides when to take each photo; the server says whether the check passed. The photos are deleted from the phone once sent, and a check answered by the test provider says so on screen.
 
 ## Before release
 
+- Connect a real face-check company on the server. Until then every check is a test.
+- Try the face check on several phones: the angles in `src/lib/liveness.ts` were chosen without one. The browser build has no camera and sends drawings.
 - Firebase: add `google-services.json` and set `android.googleServicesFile` in `app.json`. Until then there are no push notifications.
 - Choose the final Android package name (`com.interride.app` for now); it cannot change after the first Play Store upload.
 - A release signing key, and published Terms of Service and Privacy Policy to link from sign-up.
